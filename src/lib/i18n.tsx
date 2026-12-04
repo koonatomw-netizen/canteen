@@ -564,6 +564,11 @@ const thai: Record<string, string> = {
   "Close menu list": "ปิดรายการเมนู",
   "Choose": "เลือก",
   "Choose a menu and a meat option.": "เลือกเมนูและตัวเลือกเนื้อก่อนบันทึก",
+  "TODAY": "วันนี้",
+  "Made today": "ผลิตวันนี้",
+  "batch": "batch",
+  "Nothing recorded yet today. Each batch you record appears here.": "วันนี้ยังไม่มีการบันทึก batch ที่บันทึกจะแสดงที่นี่",
+  "more menus. See Recent batches below.": "เมนูเพิ่มเติม ดูได้ในประวัติด้านล่าง",
 };
 
 function readLanguage(): Language {

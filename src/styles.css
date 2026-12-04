@@ -1852,3 +1852,27 @@ html[data-theme='dark'] .picker-close:hover { background: #243629; }
 html[data-theme='dark'] :is(.picker-list, .report-record-list, .dashboard-dialog-content, .coliving-record-list, .menu-create-dialog, .batch-table-wrap, .report-table-wrap, .manage-tabs, .report-section-nav, .report-tabs) { scrollbar-color: #4d6356 transparent; }
 .nav-group-toggle { white-space: nowrap; letter-spacing: .5px; }
 .sidebar-links { overflow-x: hidden; }
+
+/* Production: form on the left, "Made today" on the right (wide screens), history below. */
+.today-panel { padding: 20px; }
+.today-total { padding: 6px 12px; border-radius: 999px; background: #eef6ef; color: #2f5d44; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.today-empty { margin: 8px 0 0; padding: 20px 16px; border: 1px dashed #cfdccf; border-radius: 12px; color: #4a5d51; font-size: 14px; text-align: center; }
+.today-list { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.today-item { padding: 12px 0; border-bottom: 1px solid #e8ece7; }
+.today-item:last-child { border-bottom: 0; }
+.today-item-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.today-item-head strong { min-width: 0; color: #263a32; font-size: 15px; overflow-wrap: anywhere; }
+.today-boxes { flex: 0 0 auto; color: #2f5d44; font-size: 14px; font-weight: 700; }
+.today-meats { margin: 4px 0 0; color: #4a5d51; font-size: 13px; }
+.today-more { margin: 8px 0 0; color: #4a5d51; font-size: 13px; }
+@media (min-width: 1180px) {
+  .production-grid { grid-template-columns: minmax(0, 760px) minmax(300px, 1fr); align-items: start; }
+  .production-grid > .production-history { grid-column: 1 / -1; }
+  .production-grid > .today-panel { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b5c6ba transparent; }
+}
+html[data-theme='dark'] .today-total { background: #22342a; color: #bfe0cb; }
+html[data-theme='dark'] .today-empty { border-color: #3b5043; color: #b8c9be; }
+html[data-theme='dark'] .today-item { border-color: #2c3b32; }
+html[data-theme='dark'] .today-item-head strong { color: #e4eee7; }
+html[data-theme='dark'] .today-boxes { color: #9fd0b0; }
+html[data-theme='dark'] .today-meats, html[data-theme='dark'] .today-more { color: #b8c9be; }
