@@ -557,6 +557,13 @@ const thai: Record<string, string> = {
   "no production in the last 4 weeks · sold out {soldOut} of {days} days": "ไม่มีการผลิตใน 4 สัปดาห์ล่าสุด · ขายหมด {soldOut} จาก {days} วัน",
   "Count every menu and meat option to close the day.": "นับให้ครบทุกเมนูและตัวเลือกเนื้อก่อนปิดวัน",
   "Made in the last 7 days": "ผลิตใน 7 วันล่าสุด",
+  "Choose a menu": "เลือกเมนู",
+  "Search menus…": "ค้นหาเมนู…",
+  "menus": "เมนู",
+  "No menu matches": "ไม่พบเมนูที่ตรงกับ",
+  "Close menu list": "ปิดรายการเมนู",
+  "Choose": "เลือก",
+  "Choose a menu and a meat option.": "เลือกเมนูและตัวเลือกเนื้อก่อนบันทึก",
 };
 
 function readLanguage(): Language {
