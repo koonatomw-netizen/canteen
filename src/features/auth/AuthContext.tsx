@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
@@ -30,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [memberLoading, setMemberLoading] = useState(false);
   const [memberError, setMemberError] = useState<string | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  const currentUserId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!supabase) return;
@@ -37,15 +38,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!alive) return;
       if (error) setMemberError(error.message);
+      currentUserId.current = data.session?.user.id ?? null;
       setSession(data.session);
       setMemberLoading(Boolean(data.session));
       setLoading(false);
     });
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      // Supabase also fires this when the tab regains focus or the token
+      // refreshes. Only a different user needs the member profile reloaded;
+      // otherwise the whole app would flash a loading screen and drop open forms.
+      const nextUserId = nextSession?.user.id ?? null;
+      if (nextUserId !== currentUserId.current) {
+        currentUserId.current = nextUserId;
+        setMember(null);
+        setMemberLoading(Boolean(nextSession));
+        setMemberError(null);
+      }
       setSession(nextSession);
-      setMember(null);
-      setMemberLoading(Boolean(nextSession));
-      setMemberError(null);
       setLoading(false);
     });
     return () => {
@@ -54,8 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const userId = session?.user.id ?? null;
   useEffect(() => {
-    if (!supabase || !session?.user) {
+    if (!supabase || !userId) {
       setMember(null);
       setMemberLoading(false);
       return;
@@ -65,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void supabase
       .from('app_members')
       .select('user_id, email, display_name, role, active')
-      .eq('user_id', session.user.id)
+      .eq('user_id', userId)
       .maybeSingle()
       .then(({ data, error }) => {
         if (!alive) return;
@@ -76,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [session]);
+  }, [userId]);
 
   const value = useMemo<AuthState>(
     () => ({
