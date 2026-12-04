@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Archive, PackageOpen, RotateCcw, Trash2 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { AlertTriangle, Archive, PackageOpen, RotateCcw, Trash2 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState, LoadingState, Notice } from '../../components/Feedback';
 import { PageTitle } from '../../components/PageTitle';
 import { PhotoAttachmentsPicker } from '../../components/PhotoAttachmentsPicker';
@@ -14,6 +14,8 @@ import { useAuth } from '../auth/AuthContext';
 import { isReadOnlyDemo } from '../auth/permissions';
 import { useI18n } from '../../lib/i18n';
 import { getStockRecordMode, type StockRecordMode } from './workflow';
+import { useUnclosedDays } from '../closing/useUnclosedDays';
+import { daysBlockedByLaterWaste } from '../../lib/unclosedDays';
 
 interface StockRow { id: string; menu_id: string | null; menu_name: string; production_date: string; expiry_date: string; quantity_remaining: number; }
 interface Reason { id: string; name: string; active: boolean; }
@@ -51,6 +53,9 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
   const canEdit = member?.role === 'admin' || member?.role === 'front';
   const isAuditor = isReadOnlyDemo(member?.role);
   const showWriteControls = canEdit || isAuditor;
+  const { overdue } = useUnclosedDays(canEdit);
+  const [orderWarning, setOrderWarning] = useState<{ days: string[]; ids: string[] | null } | null>(null);
+  const [confirmExpiredAll, setConfirmExpiredAll] = useState(false);
   const [params] = useSearchParams();
   const [historyMode, setHistoryMode] = useState<RecordMode>('waste');
   const [currentBusinessDate, setCurrentBusinessDate] = useState(businessDateNow());
@@ -184,8 +189,8 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
     if (currentDayStatus === 'closed') setRemovalDate(currentBusinessDate);
   }, [currentDayStatus, currentBusinessDate]);
 
-  async function recordWaste(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setSuccess(''); setSaving(true);
+  async function recordWaste(event: FormEvent<HTMLFormElement> | null, force = false) {
+    event?.preventDefault(); setError(''); setSuccess(''); setSaving(true);
     if (!canEdit) { setSaving(false); return; }
     if (currentDayStatus !== 'open' || mode !== 'waste') {
       setError(currentDayStatus === 'unknown' ? t('Could not confirm whether today has been closed. Refresh and try again.') : t('This day is closed. Record a post-close removal instead.'));
@@ -195,6 +200,11 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
     if (!selectedBatch || !Number.isInteger(requestedQuantity) || requestedQuantity < 1) {
       setError(t('Enter a whole number of boxes above zero.')); setSaving(false); return;
     }
+    if (!force) {
+      const blocked = daysBlockedByLaterWaste(overdue, [selectedBatch.production_date]);
+      if (blocked.length) { setOrderWarning({ days: blocked, ids: null }); setSaving(false); return; }
+    }
+    setOrderWarning(null);
     const { data: balance, error: balanceError } = await db.from('v_stock_by_batch').select('quantity_remaining').eq('id', batchId).maybeSingle();
     if (balanceError) { setError(t('Stock changed while you were recording. Refresh the batch and enter no more than the available quantity.')); setSaving(false); return; }
     const currentAvailability = Number(balance?.quantity_remaining ?? 0);
@@ -219,6 +229,23 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
     }
     if (photoError) setError(photoError); else setSuccess(`${quantity} ${Number(quantity) === 1 ? 'box' : 'boxes'} recorded as waste: ${reason}.`);
     setQuantity(''); setNotes(''); setPhotos([]); clearDraft(); await load(); setSaving(false);
+  }
+
+  async function recordExpired(ids: string[], force = false) {
+    setError(''); setSuccess('');
+    if (!canEdit || currentDayStatus !== 'open' || mode !== 'waste') return;
+    const expiredReason = wasteReasons.find((item) => item.name.trim().toLowerCase() === 'expired');
+    const rows = stock.filter((row) => ids.includes(row.id) && row.expiry_date < currentBusinessDate && row.quantity_remaining > 0);
+    if (!expiredReason || rows.length === 0) return;
+    if (!force) {
+      const blocked = daysBlockedByLaterWaste(overdue, rows.map((row) => row.production_date));
+      if (blocked.length) { setOrderWarning({ days: blocked, ids }); return; }
+    }
+    setOrderWarning(null); setConfirmExpiredAll(false); setSaving(true);
+    const { error: insertError } = await requireSupabase().from('waste_records').insert(rows.map((row) => ({ production_batch_id: row.id, quantity: row.quantity_remaining, reason: expiredReason.name, notes: null })));
+    if (insertError) setError(insertError.message.includes('negative stock') || insertError.message.includes('boxes remain') ? t('Stock changed while you were recording. Refresh the batch and enter no more than the available quantity.') : insertError.message);
+    else setSuccess(`${rows.length} ${t(rows.length === 1 ? 'batch' : 'batches')} · ${t('expired food recorded as waste.')}`);
+    await load(); setSaving(false);
   }
 
   async function recordStockOut(event: FormEvent<HTMLFormElement>) {
@@ -269,6 +296,10 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
   }
 
   const visibleWaste = showWriteControls ? waste.filter((row) => Boolean(row.deleted_at) === showArchived) : waste;
+  useEffect(() => { setOrderWarning((current) => (current && current.ids === null ? null : current)); }, [batchId, quantity, reason]);
+  const expiredReason = wasteReasons.find((item) => item.name.trim().toLowerCase() === 'expired');
+  const expiredRows = stock.filter((row) => row.expiry_date < currentBusinessDate && row.quantity_remaining > 0).sort((a, b) => a.expiry_date.localeCompare(b.expiry_date) || a.menu_name.localeCompare(b.menu_name));
+  const expiredBoxes = expiredRows.reduce((sum, row) => sum + row.quantity_remaining, 0);
   const visibleStockOuts = showWriteControls ? stockOuts.filter((row) => Boolean(row.deleted_at) === showArchived) : stockOuts;
   const historyEmpty = mode === 'waste' ? visibleWaste.length === 0 : visibleStockOuts.length === 0;
 
@@ -300,6 +331,12 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
           <span className="record-mode-check" aria-hidden="true">{mode === 'stock-out' ? '✓' : ''}</span>
         </button>
       </div>
+    </section>}
+    {orderWarning && <section className="order-warning" role="alert"><AlertTriangle size={20} aria-hidden="true" /><div><strong>{t('Close earlier days first?')}</strong><p>{t('These days are not closed yet')}: {orderWarning.days.map((day) => formatBusinessDate(day)).join(', ')}. {t('Recording waste now can stop those days from being closed with a lower count.')}</p><div className="order-warning-actions"><Link className="button button-primary" to={`/closing?date=${orderWarning.days[0]}`}>{t('Close the oldest day first')}</Link><button type="button" className="button button-quiet" disabled={saving} onClick={() => void (orderWarning.ids ? recordExpired(orderWarning.ids, true) : recordWaste(null, true))}>{t('Record anyway')}</button></div></div></section>}
+    {canEdit && currentDayStatus === 'open' && mode === 'waste' && expiredReason && expiredRows.length > 0 && <section className="panel expired-panel" aria-labelledby="expired-title">
+      <div className="panel-head"><div><span className="eyebrow">{t('PAST BEST-BEFORE')}</span><h2 id="expired-title">{t('Expired food still in stock')}</h2></div><span className="today-total">{formatQuantity(expiredBoxes)} {t('boxes')} · {expiredRows.length} {t(expiredRows.length === 1 ? 'batch' : 'batches')}</span></div>
+      <ul className="expired-list">{expiredRows.map((row) => <li key={row.id} className="expired-item"><div className="expired-item-copy"><strong>{row.menu_name}</strong><small>{t('Best before')} {formatBusinessDate(row.expiry_date)} · {formatQuantity(row.quantity_remaining)} {t('left')}</small></div><button type="button" className="button button-quiet" disabled={saving} onClick={() => void recordExpired([row.id])}><Trash2 size={16} /> {t('Record as waste')} · {formatQuantity(row.quantity_remaining)} {t('boxes')}</button></li>)}</ul>
+      {expiredRows.length > 1 && <div className="expired-actions">{confirmExpiredAll ? <><span>{t('Record all expired batches as waste?')}</span><button type="button" className="button button-primary" disabled={saving} onClick={() => void recordExpired(expiredRows.map((row) => row.id))}>{t('Yes, record all')}</button><button type="button" className="button button-quiet" disabled={saving} onClick={() => setConfirmExpiredAll(false)}>{t('Cancel')}</button></> : <button type="button" className="button button-primary" disabled={saving} onClick={() => setConfirmExpiredAll(true)}>{t('Record all')} ({expiredRows.length})</button>}</div>}
     </section>}
     <div className="workflow-grid two-panel-grid">
       {showWriteControls && <section className="panel workflow-form-panel"><div className="panel-head"><div><span className="eyebrow">{t(mode === 'waste' ? 'CONFIRM WHAT WAS DISCARDED' : 'RECORD FOOD LEAVING STOCK')}</span><h2>{t(mode === 'waste' ? 'What went to waste?' : 'What was taken after closing?')}</h2></div><span className={`form-panel-icon ${mode === 'waste' ? 'peach' : 'green'}`}>{mode === 'waste' ? <Trash2 size={20} /> : <PackageOpen size={20} />}</span></div>

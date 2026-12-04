@@ -1893,3 +1893,25 @@ html[data-theme='dark'] .unclosed-banner > svg { color: #e0b24e; }
 .qty-step:hover:not(:disabled) { border-color: #9bc5a3; background: #f1f7f0; }
 .qty-step:focus-visible { outline: 3px solid #9bc5a3; outline-offset: 2px; }
 html[data-theme='dark'] .qty-step { border-color: #3b5043; background: #1b2820; color: #e4eee7; }
+
+/* Waste: expired stock in one tap, and a warning when earlier days are still open. */
+.order-warning { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid #ecd9a8; border-radius: 12px; background: #fff7e0; color: #5a4313; }
+.order-warning > svg { flex: 0 0 auto; margin-top: 2px; color: #a8741a; }
+.order-warning p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+.order-warning-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.expired-panel { margin-bottom: 16px; padding: 20px; }
+.expired-list { display: grid; margin: 4px 0 0; padding: 0; list-style: none; }
+.expired-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e8ece7; }
+.expired-item:last-child { border-bottom: 0; }
+.expired-item-copy { min-width: 0; }
+.expired-item-copy strong { display: block; color: #263a32; font-size: 15px; overflow-wrap: anywhere; }
+.expired-item-copy small { color: #4a5d51; font-size: 13px; }
+.expired-item .button { flex: 0 0 auto; }
+.expired-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e8ece7; }
+.expired-actions > span { font-size: 14px; font-weight: 600; color: #3d5246; }
+@media (max-width: 560px) { .expired-item { align-items: stretch; flex-direction: column; } .expired-item .button { width: 100%; justify-content: center; } .order-warning-actions .button { width: 100%; justify-content: center; } }
+html[data-theme='dark'] .order-warning { border-color: #5b4a1c; background: #2a2412; color: #f0dca4; }
+html[data-theme='dark'] .order-warning > svg { color: #e0b24e; }
+html[data-theme='dark'] .expired-item, html[data-theme='dark'] .expired-actions { border-color: #2c3b32; }
+html[data-theme='dark'] .expired-item-copy strong { color: #e4eee7; }
+html[data-theme='dark'] .expired-item-copy small, html[data-theme='dark'] .expired-actions > span { color: #b8c9be; }
