@@ -163,6 +163,7 @@ const thai: Record<string, string> = {
   'Boxes still here': 'กล่องที่เหลือ', 'Stock adjustments': 'ปรับยอดสต็อก', 'Close this day': 'ปิดวัน', 'Day closed': 'ปิดวันแล้ว',
   'Ready to count': 'พร้อมตรวจนับ', 'Reopened · please count again': 'เปิดวันอีกครั้ง · กรุณาตรวจนับใหม่', 'PHYSICAL STOCK COUNT': 'ตรวจนับสต็อกจริง',
   'How many are left?': 'เหลือกี่กล่อง', 'Choose a menu to count. Only options with stock available today are shown.': 'เลือกเมนูเพื่อตรวจนับ จะแสดงเฉพาะตัวเลือกที่มีสต็อกวันนี้',
+  'Waste recorded on later days still needs these boxes. Count at least': 'มี waste ของวันถัดมาที่ต้องใช้ของกลุ่มนี้ ต้องนับอย่างน้อย', 'or correct the later waste record first.': 'หรือไปแก้รายการ waste ของวันถัดมาก่อน', 'Some counts are lower than the waste already recorded for later days. Correct that waste first, or count at least the minimum shown.': 'บางรายการนับน้อยกว่า waste ที่บันทึกไว้ในวันถัดมา กรุณาแก้ waste ก่อน หรือนับอย่างน้อยตามจำนวนขั้นต่ำที่แสดง',
   'Count all boxes of each option together.': 'นับรวมทุก batch ของตัวเลือกนี้', 'All batches combined': 'รวมทุก batch', 'AVAILABLE': 'มีในสต็อก',
   'LEFT AT CLOSE': 'เหลือเมื่อปิดวัน', 'SOLD': 'ขายไป', 'boxes': 'กล่อง', 'options in stock': 'ตัวเลือกที่มีสต็อก', 'counted': 'นับแล้ว',
   'END OF DAY': 'สรุปท้ายวัน', 'Here’s the picture.': 'สรุปวันนี้', 'Available stock − count = sold': 'สต็อกที่มี − ยอดเหลือ = ขายไป',

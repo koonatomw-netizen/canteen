@@ -8,14 +8,15 @@ import { useBusinessDate } from '../../lib/useBusinessDate';
 import { formatFoodVariant, formatQuantity } from '../../lib/format';
 import { readLocalDraft, removeLocalDraft, writeLocalDraft, type DraftSaveStatus } from '../../lib/localDrafts';
 import { readAll } from '../../lib/pagination';
-import { calculateClosing, getBatchBalance, type ClosingResult } from '../../lib/stock';
+import { calculateClosing, getBatchBalance, minimumClosingCount, type ClosingFifoBatch, type ClosingResult } from '../../lib/stock';
 import { requireSupabase } from '../../lib/supabase';
 import { useAuth } from '../auth/AuthContext';
 import { isReadOnlyDemo } from '../auth/permissions';
 import { useI18n } from '../../lib/i18n';
 
-interface BatchRow { id: string; menu_name_snapshot: string; meat_option_id: string | null; meat_options: { name: string } | null; stock_movements: { business_date: string; quantity_delta: number }[]; }
-interface ClosingVariant { key: string; menu_name_snapshot: string; menu_name: string; meat_option_id: string | null; meat_name: string | null; quantity_available: number; recorded: ClosingResult | null; adjustment_reason: string | null; }
+interface BatchRow { id: string; production_date: string; created_at: string; menu_name_snapshot: string; meat_option_id: string | null; meat_options: { name: string } | null; stock_movements: { business_date: string; quantity_delta: number }[]; }
+interface LaterRow { id: string; stock_movements: { quantity_delta: number }[]; }
+interface ClosingVariant { minimum_count: number; fifo: (ClosingFifoBatch & { production_date: string; created_at: string; id: string })[]; key: string; menu_name_snapshot: string; menu_name: string; meat_option_id: string | null; meat_name: string | null; quantity_available: number; recorded: ClosingResult | null; adjustment_reason: string | null; }
 interface ClosingVariantResult extends ClosingVariant { calculation: ClosingResult | null; }
 interface ClosingMenu { key: string; name: string; variants: ClosingVariantResult[]; }
 interface Count { production_batch_id: string; expected_quantity: number; physical_remaining_quantity: number; calculated_sold_quantity: number; stock_adjustment_quantity: number; adjustment_reason: string | null; }
@@ -66,11 +67,14 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   async function load() {
     setBusy(true); setError('');
     const db = requireSupabase();
-    const [stockResult, closingResult] = await Promise.all([
-      readAll<BatchRow>((from, to) => db.from('production_batches').select('id, menu_name_snapshot, meat_option_id, meat_options(name), stock_movements!inner(business_date, quantity_delta)').lte('production_date', businessDate).lte('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
+    const [stockResult, laterResult, closingResult] = await Promise.all([
+      readAll<BatchRow>((from, to) => db.from('production_batches').select('id, production_date, created_at, menu_name_snapshot, meat_option_id, meat_options(name), stock_movements!inner(business_date, quantity_delta)').lte('production_date', businessDate).lte('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
+      // Waste and other movements recorded after this day still reduce the same batches.
+      readAll<LaterRow>((from, to) => db.from('production_batches').select('id, stock_movements!inner(quantity_delta)').lte('production_date', businessDate).gt('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
       db.from('daily_closings').select('id, version, status, closed_at, note, reopen_reason, closing_batch_counts(production_batch_id, expected_quantity, physical_remaining_quantity, calculated_sold_quantity, stock_adjustment_quantity, adjustment_reason)').eq('business_date', businessDate).order('version', { ascending: false }).limit(1).maybeSingle(),
     ]);
-    if (stockResult.error || closingResult.error) setError(stockResult.error ?? closingResult.error?.message ?? 'Could not load the closing count.');
+    if (stockResult.error || laterResult.error || closingResult.error) setError(stockResult.error ?? laterResult.error ?? closingResult.error?.message ?? 'Could not load the closing count.');
+    const laterDelta = new Map(laterResult.data.map((row) => [row.id, row.stock_movements.reduce((sum, movement) => sum + Number(movement.quantity_delta), 0)]));
     const latest = (closingResult.data as unknown as Closing | null) ?? null;
     const savedDraft = latest?.status === 'closed' || isAuditor ? null : readLocalDraft<unknown>(draftKey);
     const draft = isClosingDraft(savedDraft) ? savedDraft : null;
@@ -85,6 +89,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       if (quantityAvailable <= 0 && !recorded) continue;
       const key = JSON.stringify([batch.menu_name_snapshot, batch.meat_option_id]);
       const existing = variants.get(key);
+      const fifoBatch = { id: batch.id, production_date: batch.production_date, created_at: batch.created_at, expected: quantityAvailable, laterDelta: laterDelta.get(batch.id) ?? 0 };
       const batchRecorded = recorded ? {
         expected: Number(recorded.expected_quantity),
         physical: Number(recorded.physical_remaining_quantity),
@@ -94,6 +99,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       } : null;
       if (existing) {
         existing.quantity_available += quantityAvailable;
+        existing.fifo.push(fifoBatch);
         if (batchRecorded && !existing.recorded) existing.recorded = { expected: 0, physical: 0, sold: 0, adjustment: 0, difference: 0 };
         if (batchRecorded && existing.recorded) {
           existing.recorded.expected += batchRecorded.expected;
@@ -111,10 +117,17 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
           meat_option_id: batch.meat_option_id,
           meat_name: batch.meat_options?.name ?? null,
           quantity_available: quantityAvailable,
+          minimum_count: 0,
+          fifo: [fifoBatch],
           recorded: batchRecorded,
           adjustment_reason: recorded?.adjustment_reason ?? null,
         });
       }
+    }
+    for (const variant of variants.values()) {
+      // Same order the database uses when it assigns inferred sales to batches.
+      variant.fifo.sort((a, b) => a.production_date.localeCompare(b.production_date) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+      variant.minimum_count = latest?.status === 'closed' ? 0 : minimumClosingCount(variant.fifo);
     }
     const variantRows = Array.from(variants.values()).sort((a, b) =>
       a.menu_name.localeCompare(b.menu_name) || (a.meat_name ?? '').localeCompare(b.meat_name ?? ''),
@@ -185,6 +198,8 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
     };
   }, [selectedMenuKey]);
   const allCountsEntered = stock.every((variant) => counts[variant.key] !== undefined && counts[variant.key] !== '' && Number.isInteger(Number(counts[variant.key])) && Number(counts[variant.key]) >= 0);
+  const belowMinimum = (variant: ClosingVariant) => !alreadyClosed && counts[variant.key] !== undefined && counts[variant.key] !== '' && Number(counts[variant.key]) < variant.minimum_count;
+  const anyBelowMinimum = stock.some(belowMinimum);
   const adjustmentMissing = results.some((row) => row.calculation && row.calculation.adjustment > 0 && !reasons[row.key]);
   const inferredSales = alreadyClosed
     ? (closing?.closing_batch_counts ?? []).reduce((sum, row) => sum + Number(row.calculated_sold_quantity), 0)
@@ -202,6 +217,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
     if (alreadyClosed) return;
     if (!allCountsEntered) { setError(t('Enter the physical count for every menu and meat option before closing.')); return; }
     if (adjustmentMissing) { setError(t('Add a reason for each option where you counted more than expected.')); return; }
+    if (anyBelowMinimum) { setError(t('Some counts are lower than the waste already recorded for later days. Correct that waste first, or count at least the minimum shown.')); return; }
     setSaving(true);
     const payload = stock.map((variant) => ({
       menu_name_snapshot: variant.menu_name_snapshot,
@@ -248,7 +264,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
         </>}
         {canEdit && <DraftStatus status={draftStatus} />}
         <label className="closing-note">{t('Note')} <span className="optional-label">{t('OPTIONAL')}</span><textarea rows={2} placeholder={t('Anything unusual about today?')} value={note} onChange={(event) => setNote(event.target.value)} disabled={!canEdit || alreadyClosed} /></label>
-        {!alreadyClosed && <button className="button button-primary closing-submit" disabled={!canEdit || saving || !allCountsEntered || adjustmentMissing}><LockKeyhole size={17} />{saving ? t('Saving closing…') : t('Close this day')}</button>}
+        {!alreadyClosed && <button className="button button-primary closing-submit" disabled={!canEdit || saving || !allCountsEntered || adjustmentMissing || anyBelowMinimum}><LockKeyhole size={17} />{saving ? t('Saving closing…') : t('Close this day')}</button>}
       </form> : <section className="panel closing-form closing-readonly-panel"><div className="panel-head"><div><span className="eyebrow">{t('READ-ONLY AUDIT')}</span><h2>{t(alreadyClosed ? 'Closing details' : 'No closing recorded')}</h2></div><span className="form-panel-icon green"><ClipboardCheck size={20} /></span></div>
         {stock.length === 0 ? <EmptyState title={alreadyClosed ? 'No stock was recorded for this closing' : 'No stock to review'} detail={t('Choose another business day to inspect its closing record.')} /> : <div className="closing-audit-list">{stock.map((variant) => <article className="closing-audit-row" key={variant.key}><strong>{formatFoodVariant(variant.menu_name, variant.meat_name)}</strong><span>{t('Available')}: {formatQuantity(variant.quantity_available)} {t('boxes')}</span><span>{t('Left at close')}: {variant.recorded ? formatQuantity(variant.recorded.physical) : '—'} {t('boxes')}</span><span>{t('Sold')}: {variant.recorded ? formatQuantity(variant.recorded.sold) : '—'} {t('boxes')}</span>{variant.recorded?.adjustment ? <span>{t('Stock adjustments')}: {formatQuantity(variant.recorded.adjustment)} · {t(variant.adjustment_reason ?? '')}</span> : null}</article>)}</div>}
         {closing?.note && <p className="closing-reopen-note"><strong>{t('Note')}:</strong> {closing.note}</p>}
@@ -278,6 +294,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
             <div className="closing-quantity-cell"><small>{t('AVAILABLE')}</small><strong>{formatQuantity(variant.quantity_available)}</strong><span>{t('boxes')}</span></div>
             <label className="closing-count-label"><span>{t('LEFT AT CLOSE')}</span><input aria-label={`${t('Boxes left for')} ${selectedMenu.name} ${variant.meat_name ?? t('option')}`} type="number" min="0" step="1" inputMode="numeric" value={counts[variant.key] ?? ''} onChange={(event) => setCounts((current) => ({ ...current, [variant.key]: event.target.value }))} disabled={!canEdit || alreadyClosed || saving} /><small>{t('boxes')}</small></label>
             <div className="closing-quantity-cell closing-sold-cell"><small>{t('SOLD')}</small><strong>{hasPhysicalCount ? formatQuantity(calculation?.sold ?? 0) : '—'}</strong><span>{t('boxes')}</span></div>
+            {variant.minimum_count > 0 && !alreadyClosed && <div className={belowMinimum(variant) ? 'adjustment-inline' : 'closing-footnote'}><AlertTriangle size={15} /><span>{t('Waste recorded on later days still needs these boxes. Count at least')} {formatQuantity(variant.minimum_count)} {t('boxes')}, {t('or correct the later waste record first.')}</span></div>}
             {calculation && calculation.adjustment > 0 && <div className="adjustment-inline"><AlertTriangle size={15} /><span>{t('Found')} {formatQuantity(calculation.adjustment)} {t('extra. Why?')}</span><select required aria-label={`${t('Reason for extra')} ${selectedMenu.name} ${variant.meat_name ?? t('option')} ${t('stock')}`} value={reasons[variant.key] ?? ''} onChange={(event) => setReasons((current) => ({ ...current, [variant.key]: event.target.value }))} disabled={!canEdit || alreadyClosed || saving}><option value="">{t('Choose a reason')}</option>{adjustmentReasons.map((reason) => <option key={reason} value={reason}>{t(reason)}</option>)}</select></div>}
           </article>;
         })}</div>
