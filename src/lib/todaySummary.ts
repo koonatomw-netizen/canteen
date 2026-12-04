@@ -1,6 +1,7 @@
 export interface TodayBatchRow {
   id: string;
   menu_id: string | null;
+  meat_option_id?: string | null;
   menu_name_snapshot: string;
   production_date: string;
   quantity_produced: number;
