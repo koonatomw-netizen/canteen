@@ -1779,3 +1779,12 @@ html[data-theme='dark'] .app-frame .report-trend-point.partial { fill: #18231c; 
 }
 
 .closing-submit-hint { margin: 10px 0 0; color: #5f6c64; font-size: 13px; text-align: center; }
+
+/* Quick pick: menus made in the last 7 days. */
+.recent-menus { display: grid; gap: 8px; }
+.recent-menus-label { color: #5f6c64; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.recent-menus-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.recent-menu-chip { min-height: 44px; max-width: 100%; padding: 0 16px; border: 1px solid #d6e3d8; border-radius: 22px; background: #fff; color: #2f4a3b; font: inherit; font-size: 14px; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-menu-chip:hover { border-color: #9bc5a3; background: #f1f7f0; }
+.recent-menu-chip[aria-pressed='true'] { border-color: #2f7a4f; background: #2f7a4f; color: #fff; }
+.recent-menu-chip:focus-visible { outline: 3px solid #9bc5a3; outline-offset: 2px; }

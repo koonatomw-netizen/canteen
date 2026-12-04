@@ -1,0 +1,31 @@
+import { addCalendarDays } from './dates';
+
+export interface RecentBatchRow {
+  menu_id: string | null;
+  production_date: string;
+}
+
+export const RECENT_MENU_DAYS = 7;
+export const RECENT_MENU_LIMIT = 8;
+
+/**
+ * Menus produced in the last `days` days (today included), most-made first.
+ * Ties go to the menu produced most recently, then to the id, so the order is stable.
+ * Batches without a menu (history of a removed menu) are ignored.
+ */
+export function recentMenuIds(rows: RecentBatchRow[], today: string, days = RECENT_MENU_DAYS, limit = RECENT_MENU_LIMIT): string[] {
+  const since = addCalendarDays(today, -(days - 1));
+  const stats = new Map<string, { count: number; latest: string }>();
+  for (const row of rows) {
+    if (!row.menu_id || row.production_date < since || row.production_date > today) continue;
+    const current = stats.get(row.menu_id);
+    if (current) {
+      current.count += 1;
+      if (row.production_date > current.latest) current.latest = row.production_date;
+    } else stats.set(row.menu_id, { count: 1, latest: row.production_date });
+  }
+  return [...stats.entries()]
+    .sort(([idA, a], [idB, b]) => b.count - a.count || b.latest.localeCompare(a.latest) || idA.localeCompare(idB))
+    .slice(0, limit)
+    .map(([id]) => id);
+}

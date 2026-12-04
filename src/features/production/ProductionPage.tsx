@@ -5,6 +5,8 @@ import { addCalendarDays, advanceIfStillCurrentDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
 import { formatDate, formatFoodVariant, formatQuantity } from '../../lib/format';
 import { requireSupabase } from '../../lib/supabase';
+import { readAll } from '../../lib/pagination';
+import { RECENT_MENU_DAYS, recentMenuIds, type RecentBatchRow } from '../../lib/recentMenus';
 import { EmptyState, LoadingState, Notice } from '../../components/Feedback';
 import { PageTitle } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
@@ -56,6 +58,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [menuId, setMenuId] = useState(requestedMenuId ?? '');
   const [meatOptionId, setMeatOptionId] = useState('');
+  const [recentMenuIdList, setRecentMenuIdList] = useState<string[]>([]);
   const [productionDate, setProductionDate] = useState(today);
   const [quantity, setQuantity] = useState('');
   const [expiryDate, setExpiryDate] = useState(today);
@@ -86,10 +89,12 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
   async function load() {
     setBusy(true);
     const db = requireSupabase();
-    const [menuResult, meatResult, batchResult] = await Promise.all([
+    const [menuResult, meatResult, batchResult, recentResult] = await Promise.all([
       db.from('menu_items').select('id, name, default_shelf_life_days').eq('active', true).is('deleted_at', null).order('name'),
       db.from('meat_options').select('id, name').eq('active', true).order('name'),
       db.from('production_batches').select('id, menu_id, menu_name_snapshot, production_date, quantity_produced, expiry_date, notes, meat_options(name)').is('deleted_at', null).order('production_date', { ascending: false }).limit(30),
+      // Separate from the 30-row history above, which can span fewer than 7 days.
+      readAll<RecentBatchRow>((from, to) => db.from('production_batches').select('menu_id, production_date').is('deleted_at', null).gte('production_date', addCalendarDays(today, -(RECENT_MENU_DAYS - 1))).lte('production_date', today).order('id').range(from, to)),
     ]);
     if (menuResult.error || meatResult.error || batchResult.error) setError(menuResult.error?.message ?? meatResult.error?.message ?? batchResult.error?.message ?? 'Could not load production.');
     const availableMenus = (menuResult.data ?? []) as MenuItem[];
@@ -98,10 +103,13 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
     setMenus(availableMenus);
     setMeatOptions(availableMeats);
     setBatches((batchResult.data ?? []) as unknown as Batch[]);
+    setRecentMenuIdList(recentResult.error ? [] : recentMenuIds(recentResult.data, today));
     setMenuId((current) => availableMenus.some((menu) => menu.id === current) ? current : availableMenus.find((menu) => menu.id === preference?.menuId)?.id || availableMenus[0]?.id || '');
     setMeatOptionId((current) => availableMeats.some((meat) => meat.id === current) ? current : availableMeats.find((meat) => meat.id === preference?.meatOptionId)?.id || availableMeats[0]?.id || '');
     setBusy(false);
   }
+
+  const recentMenus = recentMenuIdList.map((id) => menus.find((menu) => menu.id === id)).filter((menu): menu is MenuItem => Boolean(menu));
 
   useEffect(() => { void load(); }, [today]);
   useEffect(() => {
@@ -251,6 +259,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
     <div className="workflow-grid production-grid">
       {showWriteControls && <section className="panel workflow-form-panel"><div className="panel-head"><div><span className="eyebrow">{t('NEW BATCH')}</span><h2>{t('What did you make?')}</h2></div><div className="production-panel-actions"><span className="form-panel-icon"><PackagePlus size={20} /></span>{embedded && <button type="button" className="button button-quiet button-small" onClick={() => setShowMenuDialog(true)}><Plus size={15} />{t('Add a menu')}</button>}</div></div>
         {menus.length === 0 && !busy ? <EmptyState title="Add a menu first" detail="Create a menu here, then record production." /> : meatOptions.length === 0 && !busy ? <EmptyState title="Add a meat option first" detail="Add a shared option such as beef, chicken, pork, or vegan in Manage." /> : <form className="data-form" onSubmit={addBatch}>
+          {canEdit && recentMenus.length > 0 && <div className="recent-menus" role="group" aria-label={t('Made in the last 7 days')}><span className="recent-menus-label">{t('Made in the last 7 days')}</span><div className="recent-menus-list">{recentMenus.map((menu) => <button key={menu.id} type="button" className="recent-menu-chip" aria-pressed={menu.id === menuId} onClick={() => { setMenuId(menu.id); rememberSelection(menu.id, meatOptionId); }}>{menu.name}</button>)}</div></div>}
           <div className="form-two-cols"><label>{t('Menu')}<select required value={menuId} disabled={!canEdit} onChange={(event) => { const next = event.target.value; setMenuId(next); rememberSelection(next, meatOptionId); }}>{menus.map((menu) => <option key={menu.id} value={menu.id}>{menu.name}</option>)}</select></label><label>{t('Meat option')}<select required value={meatOptionId} disabled={!canEdit} onChange={(event) => { const next = event.target.value; setMeatOptionId(next); rememberSelection(menuId, next); }}>{meatOptions.map((meat) => <option key={meat.id} value={meat.id}>{meat.name}</option>)}</select></label></div>
           <div className="form-two-cols"><label>{t('Boxes prepared')}<input required type="number" min="1" step="1" inputMode="numeric" placeholder={t('e.g. 20')} value={quantity} disabled={!canEdit} onChange={(event) => setQuantity(event.target.value)} /></label><label>{t('Made on')}<span className="input-icon-wrap"><input required type="date" value={productionDate} disabled={!canEdit} onChange={(event) => setProductionDate(event.target.value)} /><CalendarDays size={16} /></span></label></div>
           <label>{t('Best before')}<input required type="date" min={productionDate} value={expiryDate} disabled={!canEdit} onChange={(event) => setExpiryDate(event.target.value)} /><small className="field-help">{t('Suggested from this menu’s shelf life. Change it if this batch needs a different date.')}</small></label>
