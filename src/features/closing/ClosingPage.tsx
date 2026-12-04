@@ -60,6 +60,8 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   const [note, setNote] = useState('');
   const [reopenReason, setReopenReason] = useState('');
   const [showReopenForm, setShowReopenForm] = useState(false);
+  const [showSystemClose, setShowSystemClose] = useState(false);
+  const [systemCloseReason, setSystemCloseReason] = useState('');
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -246,6 +248,18 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
     setSaving(false);
   }
 
+  // Admin repair route for a past day nobody counted: close it with the stock the system already calculates.
+  async function closeFromSystemStock() {
+    if (member?.role !== 'admin' || alreadyClosed || businessDate >= today) return;
+    if (systemCloseReason.trim().length < 3) { setError(t('Add a reason before closing this day from system stock.')); return; }
+    if (!window.confirm(`${t('Close')} ${formatBusinessDate(businessDate)} ${t('using the stock the system calculated, without a physical count?')}`)) return;
+    setError(''); setSuccess(''); setSaving(true);
+    const { error: systemCloseError } = await requireSupabase().rpc('close_canteen_day_from_system_stock', { p_business_date: businessDate, p_reason: systemCloseReason.trim() });
+    if (systemCloseError) setError(systemCloseError.message);
+    else { removeLocalDraft(draftKey); setSuccess(t('Day closed from system stock. The reason is in the activity history.')); setShowSystemClose(false); setSystemCloseReason(''); window.dispatchEvent(new Event(CLOSING_CHANGED_EVENT)); await load(); }
+    setSaving(false);
+  }
+
   return <>
     {!embedded && <PageTitle eyebrow={canEdit ? 'THE LAST THING BEFORE HOME' : 'READ-ONLY AUDIT'} title="Daily closing" detail={canEdit ? 'Count what’s still in the kitchen. Enter one total for each menu and meat option.' : isAuditor ? t('View-only demo: changes are disabled.') : 'Review the saved closing for any business date. This account cannot change counts.'} />}
     {error && <Notice>{error}</Notice>}{success && <Notice tone="success">{success}</Notice>}
@@ -280,7 +294,10 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
           {canEdit && !alreadyClosed && <div className="closing-footnote"><AlertTriangle size={15} /><span>{t('Unrecorded losses may look like sales. Record known meals and other losses before closing.')}</span></div>}
           {alreadyClosed && closing?.closed_at && <p className="closed-at">Closed at {new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' }).format(new Date(closing.closed_at))} ICT</p>}
           {alreadyClosed && (member?.role === 'admin' || isAuditor) && (member?.role === 'admin' && showReopenForm ? <form className="reopen-reason-form" onSubmit={(event) => { event.preventDefault(); void reopen(); }}><label>{t('Why does this closing need correction?')}<textarea rows={3} maxLength={1000} minLength={3} required value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} placeholder={t('Describe what was counted incorrectly')} /></label><div className="reopen-reason-actions"><button type="button" className="button button-quiet" onClick={() => { setShowReopenForm(false); setReopenReason(''); }}>{t('Cancel')}</button><button className="button button-primary" disabled={saving || reopenReason.trim().length < 3}><RotateCcw size={15} />{saving ? t('Reopening…') : t('Reopen with reason')}</button></div></form> : <button className="button button-quiet reopen-button" onClick={() => { if (member?.role === 'admin') setShowReopenForm(true); }} disabled={!canEdit || saving}><RotateCcw size={16} /> {t('Reopen day')}</button>)}
-          {closing?.status === 'reopened' && closing.reopen_reason && <p className="closing-reopen-note"><strong>{t('Reopened because:')}</strong> {closing.reopen_reason}</p>}
+          {!alreadyClosed && member?.role === 'admin' && businessDate < today && (showSystemClose
+            ? <form className="reopen-reason-form" onSubmit={(event) => { event.preventDefault(); void closeFromSystemStock(); }}><label>{t('Why is this day being closed without a physical count?')}<textarea rows={3} maxLength={1000} minLength={3} required value={systemCloseReason} onChange={(event) => setSystemCloseReason(event.target.value)} placeholder={t('For example: nobody counted stock that day')} /></label><p className="closing-reopen-note">{t('Nothing is counted as sold and no stock is adjusted. The closing records the stock the system calculated.')}</p><div className="reopen-reason-actions"><button type="button" className="button button-quiet" onClick={() => { setShowSystemClose(false); setSystemCloseReason(''); }}>{t('Cancel')}</button><button className="button button-primary" disabled={saving || systemCloseReason.trim().length < 3}><LockKeyhole size={15} />{saving ? t('Saving closing…') : t('Close from system stock')}</button></div></form>
+            : <button type="button" className="button button-quiet reopen-button" onClick={() => setShowSystemClose(true)} disabled={saving}><LockKeyhole size={16} /> {t('Close from system stock')}</button>)}
+          {closing?.status === 'reopened' && closing.reopen_reason &&<p className="closing-reopen-note"><strong>{t('Reopened because:')}</strong> {closing.reopen_reason}</p>}
         </section>
         <section className="closing-tip"><span className="tip-number">1</span><span><strong>{t('Count each menu option once.')}</strong><small>{t('All production batches of that option are counted together.')}</small></span></section>
         <section className="closing-tip"><span className="tip-number">2</span><span><strong>{t('Oldest stock is used first.')}</strong><small>{t('Sold boxes are allocated to the oldest production batches automatically.')}</small></span></section>
