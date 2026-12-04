@@ -1915,3 +1915,22 @@ html[data-theme='dark'] .order-warning > svg { color: #e0b24e; }
 html[data-theme='dark'] .expired-item, html[data-theme='dark'] .expired-actions { border-color: #2c3b32; }
 html[data-theme='dark'] .expired-item-copy strong { color: #e4eee7; }
 html[data-theme='dark'] .expired-item-copy small, html[data-theme='dark'] .expired-actions > span { color: #b8c9be; }
+
+/* "Count at least N" from waste recorded on later days: spans the whole row of the count grid. */
+.closing-min-hint { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border: 1px solid #ecd9a8; border-radius: 8px; background: #fff7e0; color: #5a4313; font-size: 13px; line-height: 1.45; }
+.closing-min-hint svg { flex: 0 0 auto; margin-top: 2px; color: #a8741a; }
+.closing-min-hint a { color: inherit; font-weight: 700; text-decoration: underline; white-space: nowrap; }
+.closing-min-hint.below { border-color: #e3b19b; background: #fdece3; color: #7a3a1d; }
+.closing-min-hint.below svg { color: #b4481f; }
+html[data-theme='dark'] .closing-min-hint { border-color: #5b4a1c; background: #2a2412; color: #f0dca4; }
+html[data-theme='dark'] .closing-min-hint svg { color: #e0b24e; }
+html[data-theme='dark'] .closing-min-hint.below { border-color: #6b3a28; background: #33201a; color: #f3c4ad; }
+html[data-theme='dark'] .closing-min-hint.below svg { color: #f08a5e; }
+
+/* Count modal on wider screens: the header row names the columns, so the per-cell labels would only repeat it,
+   and the columns are wide enough for 12px labels. Phones (<= 560px) have no header row and keep the cell labels. */
+@media (min-width: 561px) {
+  .closing-count-head, .closing-batch-row { grid-template-columns: 32px minmax(120px, 1fr) 84px 100px 72px; }
+  .closing-count-head span { white-space: nowrap; }
+  .closing-quantity-cell small, .closing-count-label > span { display: none; }
+}

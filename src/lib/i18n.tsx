@@ -564,6 +564,7 @@ const thai: Record<string, string> = {
   "Close menu list": "ปิดรายการเมนู",
   "Choose": "เลือก",
   "Choose a menu and a meat option.": "เลือกเมนูและตัวเลือกเนื้อก่อนบันทึก",
+  "Open waste records": "เปิดรายการของเสีย",
   "Close earlier days first?": "ปิดวันก่อนหน้าก่อนไหม?",
   "These days are not closed yet": "วันที่ยังไม่ได้ปิด",
   "Recording waste now can stop those days from being closed with a lower count.": "ถ้าบันทึกของเสียตอนนี้ วันเหล่านั้นอาจปิดด้วยจำนวนที่น้อยกว่าไม่ได้",
