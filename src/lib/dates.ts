@@ -44,3 +44,11 @@ export function formatBangkokTime(value: string): string {
     minute: '2-digit',
   }).format(new Date(value));
 }
+
+/** Minutes since midnight in the business time zone (Asia/Bangkok). */
+export function businessMinutesNow(now: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: BUSINESS_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  const hours = Number(parts.find((part) => part.type === 'hour')?.value ?? 0);
+  const minutes = Number(parts.find((part) => part.type === 'minute')?.value ?? 0);
+  return hours * 60 + minutes;
+}

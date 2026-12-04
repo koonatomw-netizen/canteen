@@ -5,6 +5,8 @@ import { PageTitle } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
 import { advanceIfStillCurrentDate, formatBusinessDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
+import { useSearchParams } from 'react-router-dom';
+import { CLOSING_CHANGED_EVENT } from '../../lib/unclosedDays';
 import { formatFoodVariant, formatQuantity } from '../../lib/format';
 import { readLocalDraft, removeLocalDraft, writeLocalDraft, type DraftSaveStatus } from '../../lib/localDrafts';
 import { readAll } from '../../lib/pagination';
@@ -46,7 +48,9 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   const isAuditor = isReadOnlyDemo(member?.role);
   const showWriteControls = canEdit || isAuditor;
   const today = useBusinessDate();
-  const [businessDate, setBusinessDate] = useState(today);
+  const [searchParams] = useSearchParams();
+  const requestedDate = searchParams.get('date');
+  const [businessDate, setBusinessDate] = useState(requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && requestedDate <= today ? requestedDate : today);
   const previousToday = useRef(today);
   const [stock, setStock] = useState<ClosingVariant[]>([]);
   const [counts, setCounts] = useState<Record<string, string>>({});
@@ -227,7 +231,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
     }));
     const { error: closeError } = await requireSupabase().rpc('close_canteen_day', { p_business_date: businessDate, p_counts: payload, p_note: note.trim() || null });
     if (closeError) setError(closeError.message);
-    else { removeLocalDraft(draftKey); setDraftStatus('idle'); setSuccess(t('Today’s closing is saved, and stock is ready for tomorrow.')); await load(); }
+    else { removeLocalDraft(draftKey); setDraftStatus('idle'); setSuccess(t('Today’s closing is saved, and stock is ready for tomorrow.')); window.dispatchEvent(new Event(CLOSING_CHANGED_EVENT)); await load(); }
     setSaving(false);
   }
 
@@ -238,7 +242,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
     setError(''); setSuccess(''); setSaving(true);
     const { error: reopenError } = await requireSupabase().rpc('reopen_canteen_day', { p_business_date: businessDate, p_reason: reopenReason.trim() });
     if (reopenError) setError(reopenError.message);
-    else { setSuccess(t('Day reopened. The reason and previous closing are in the activity history.')); setShowReopenForm(false); setReopenReason(''); await load(); }
+    else { setSuccess(t('Day reopened. The reason and previous closing are in the activity history.')); setShowReopenForm(false); setReopenReason(''); window.dispatchEvent(new Event(CLOSING_CHANGED_EVENT)); await load(); }
     setSaving(false);
   }
 

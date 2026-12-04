@@ -1876,3 +1876,12 @@ html[data-theme='dark'] .today-item { border-color: #2c3b32; }
 html[data-theme='dark'] .today-item-head strong { color: #e4eee7; }
 html[data-theme='dark'] .today-boxes { color: #9fd0b0; }
 html[data-theme='dark'] .today-meats, html[data-theme='dark'] .today-more { color: #b8c9be; }
+
+/* Reminder for days that still need a closing. */
+.unclosed-banner { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 16px; border: 1px solid #ecd9a8; border-radius: 12px; background: #fff7e0; color: #5a4313; }
+.unclosed-banner > svg { flex: 0 0 auto; color: #a8741a; }
+.unclosed-banner p { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.45; }
+.unclosed-banner .button { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 560px) { .unclosed-banner { flex-wrap: wrap; } .unclosed-banner p { flex-basis: calc(100% - 40px); } .unclosed-banner .button { width: 100%; justify-content: center; } }
+html[data-theme='dark'] .unclosed-banner { border-color: #5b4a1c; background: #2a2412; color: #f0dca4; }
+html[data-theme='dark'] .unclosed-banner > svg { color: #e0b24e; }
