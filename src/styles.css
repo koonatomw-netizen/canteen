@@ -1963,3 +1963,37 @@ html[data-theme='dark'] .app-frame .member-name-input { border-color: transparen
 }
 html[data-theme='dark'] .coliving-record-filters .button:not(.active) { color: #b8c9be; }
 html[data-theme='dark'] .coliving-record-filters .button:not(.active):hover { color: #e4eee7; }
+
+/* ---- Button scale -------------------------------------------------------------------------
+   Three heights (small 36 / medium 44 / large 52), type sizes 13 / 14 / 16, and corner radii
+   10px (buttons), 999px (chips, pills). Before: nine heights from 27 to 54px and nine radii.
+   Touch screens keep the 44px minimum; the three-step heights apply with a mouse. */
+:root { --control-sm: 36px; --control-md: 44px; --control-lg: 52px; --radius-control: 10px; }
+
+/* all screens: label size and corners */
+.app-frame .page-content .button, .app-frame .page-content .coliving-entry-button { font-size: 14px; }
+.app-frame .page-content .button.button-small, .app-frame .page-content .button-small { font-size: 13px; }
+.app-frame .page-content :is(.filter-pill, .batch-archive-link, .report-preset, .manage-tab, .report-tabs button, .report-domain-tabs button, .front-stock-tabs button, .front-work-tabs button, .dashboard-range-switch button, .coliving-record-filters .button) { font-size: 13px; }
+.segmented-option { font-size: 16px; }
+.app-frame :is(.button, .icon-button, .coliving-entry-button, .report-no-waste-toggle, .report-domain-tabs button, .front-work-tabs button, .front-stock-tabs button, .dashboard-range-switch button, .coliving-record-filters .button, .nav-group-toggle, .theme-toggle, .language-toggle) { border-radius: var(--radius-control); }
+.app-frame .page-content :is(.filter-pill, .report-preset), .recent-menu-chip { border-radius: 999px; }
+
+/* mouse and keyboard on a desktop screen: the three-step height scale */
+@media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
+  .app-frame .page-content :is(.button, .coliving-entry-button, .manage-tab, .report-tabs button, .report-domain-tabs button, .front-stock-tabs button, .report-guide-more summary, .report-no-waste-toggle, .report-preset) { min-height: var(--control-md); }
+  .app-frame .page-content :is(.button.button-small, .button-small, .filter-pill, .batch-archive-link, .dashboard-range-switch button, .coliving-record-filters .button) { min-height: var(--control-sm); }
+  .app-frame .page-content .icon-button { width: var(--control-md); height: var(--control-md); min-width: var(--control-md); min-height: var(--control-md); }
+  .app-frame .page-content .icon-button.small { width: var(--control-sm); height: var(--control-sm); min-width: var(--control-sm); min-height: var(--control-sm); }
+  .app-frame .topbar :is(.theme-toggle, .language-toggle) { min-height: var(--control-sm); height: var(--control-sm); }
+  .app-frame .sidebar .nav-group-toggle { min-height: var(--control-sm); }
+}
+
+/* touch screens and narrow windows: 44px everywhere (large controls stay 52) */
+@media (pointer: coarse), (max-width: 1024px) {
+  .app-frame .page-content :is(.button, .coliving-entry-button, .button-small, .filter-pill, .dashboard-range-switch button, .coliving-record-filters .button, .manage-tab, .report-tabs button, .report-domain-tabs button, .front-stock-tabs button, .report-guide-more summary, .report-no-waste-toggle, .report-preset, .batch-archive-link) { min-height: var(--control-md); }
+  .app-frame .page-content .icon-button, .app-frame .page-content .icon-button.small { width: var(--control-md); height: var(--control-md); min-width: var(--control-md); min-height: var(--control-md); }
+}
+.app-frame :is(.theme-toggle, .language-toggle) { font-size: 13px; }
+@media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
+  .app-frame .sidebar .icon-button.small { width: var(--control-sm); height: var(--control-sm); min-width: var(--control-sm); min-height: var(--control-sm); }
+}
