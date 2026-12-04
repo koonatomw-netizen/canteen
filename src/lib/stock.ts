@@ -40,6 +40,33 @@ export function calculateClosing(expected: number, physical: number): ClosingRes
   };
 }
 
+export interface ClosingFifoBatch {
+  /** Stock on hand at the end of the closing day. */
+  expected: number;
+  /** Net movement recorded after the closing day (waste, removals, ...). */
+  laterDelta: number;
+}
+
+/**
+ * Lowest "left at close" count the database will accept. Closing records the
+ * inferred sales against the oldest batches first, and the ledger refuses to
+ * take a batch below zero, so boxes already wasted on a later day must still
+ * have been in the kitchen at close. `batches` must be in FIFO order.
+ */
+export function minimumClosingCount(batches: ClosingFifoBatch[]): number {
+  let total = 0;
+  let maxSold = 0;
+  let blocked = false;
+  for (const batch of batches) {
+    total += batch.expected;
+    if (blocked) continue;
+    const stockNow = batch.expected + batch.laterDelta;
+    if (stockNow >= batch.expected) maxSold += batch.expected;
+    else { maxSold += Math.max(stockNow, 0); blocked = true; }
+  }
+  return Math.max(total - maxSold, 0);
+}
+
 export function hasNegativeStock(movement: BatchMovement[], asOfDate?: string): boolean {
   return getBatchBalance(movement, asOfDate) < 0;
 }

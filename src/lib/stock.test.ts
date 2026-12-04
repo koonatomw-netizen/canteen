@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateClosing, getBatchBalance, getExpiryStatus, hasNegativeStock } from './stock';
+import { calculateClosing, getBatchBalance, getExpiryStatus, hasNegativeStock, minimumClosingCount } from './stock';
 
 describe('batch stock rules', () => {
   it('carries movements through the selected business date only', () => {
@@ -38,5 +38,23 @@ describe('batch stock rules', () => {
   it('detects a ledger balance below zero', () => {
     expect(hasNegativeStock([{ business_date: '2026-10-07', quantity_delta: -1 }])).toBe(true);
     expect(hasNegativeStock([{ business_date: '2026-10-07', quantity_delta: 1 }])).toBe(false);
+  });
+});
+
+describe('minimumClosingCount', () => {
+  it('is zero when nothing was removed after the closing day', () => {
+    expect(minimumClosingCount([{ expected: 6, laterDelta: 0 }])).toBe(0);
+  });
+
+  it('requires boxes wasted on a later day to still be counted at close', () => {
+    expect(minimumClosingCount([{ expected: 4, laterDelta: -4 }])).toBe(4);
+    expect(minimumClosingCount([{ expected: 7, laterDelta: -3 }])).toBe(3);
+  });
+
+  it('follows oldest-batch-first allocation', () => {
+    // The oldest batch was fully wasted later, so no sale can be placed on it.
+    expect(minimumClosingCount([{ expected: 5, laterDelta: -5 }, { expected: 5, laterDelta: 0 }])).toBe(10);
+    // Newer batch wasted later: only the older batch can absorb sales.
+    expect(minimumClosingCount([{ expected: 5, laterDelta: 0 }, { expected: 5, laterDelta: -5 }])).toBe(5);
   });
 });
