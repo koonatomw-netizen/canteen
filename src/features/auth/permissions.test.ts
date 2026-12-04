@@ -48,12 +48,10 @@ describe('role access', () => {
     expect(canAccessRoute('admin', '/activity')).toBe(true);
   });
 
-  it('shares podcast bookings only with the operational booking roles', () => {
-    for (const role of ['admin', 'manager', 'front', 'auditor'] as const) {
-      expect(canAccessRoute(role, '/bookings')).toBe(true);
+  it('no longer exposes the removed podcast bookings route', () => {
+    for (const role of ['admin', 'manager', 'front', 'auditor', 'kitchen', 'coliving'] as const) {
+      expect(canAccessRoute(role, '/bookings')).toBe(false);
     }
-    expect(canAccessRoute('kitchen', '/bookings')).toBe(false);
-    expect(canAccessRoute('coliving', '/bookings')).toBe(false);
   });
 
   it('gives Website Auditor read-only routes across the workspace', () => {
