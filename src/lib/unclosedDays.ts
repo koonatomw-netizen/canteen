@@ -54,3 +54,12 @@ export function findUnclosedDays(input: {
 
 /** Fired by the closing page after a day is closed or reopened, so the reminder refreshes at once. */
 export const CLOSING_CHANGED_EVENT = 'canteen:closing-changed';
+
+/**
+ * Unclosed days that waste recorded today could get in the way of: a day is affected when one of
+ * the wasted batches already existed on it, because closing that day later may need to sell
+ * boxes that were wasted in the meantime.
+ */
+export function daysBlockedByLaterWaste(overdue: readonly string[], batchProductionDates: readonly string[]): string[] {
+  return overdue.filter((day) => batchProductionDates.some((produced) => produced <= day));
+}
