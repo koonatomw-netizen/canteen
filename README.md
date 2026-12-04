@@ -31,6 +31,8 @@ npm run dev
 
 Use a Supabase **publishable** key in the browser. Never place the `service_role` or secret key in a `VITE_` environment variable. Database migrations live in `supabase/migrations/` and can be applied with the Supabase CLI after reviewing the SQL.
 
+No Docker? `npm run demo` starts the app against a small fake backend with sample data and test accounts, for checking screens only (see `docs/local-demo.md`). For a real backend without touching production, set up a staging project (`docs/staging.md`).
+
 For local backend development, install Docker Desktop and the Supabase CLI, then run `supabase start` and `supabase db reset`. Staff can submit an account request from the sign-in screen. New accounts start inactive as Front staff and cannot access canteen records until a Website Admin assigns the right role and activates them. For a hosted project, enable email signups in Supabase Auth before staff can request accounts.
 
 If a project has no Website Admin yet, use the Supabase SQL Editor once to activate the owner’s existing Auth account. Replace the placeholder with that account’s email:
@@ -67,6 +69,7 @@ Sold quantity is inferred from stock movements and the physical count. An unreco
 
 ```powershell
 npm run dev       # local development server
+npm run demo      # app + fake backend with sample data (no Supabase needed)
 npm run build     # TypeScript and production build
 npm run test      # business-rule unit tests
 npm run preview   # serve a production build locally
