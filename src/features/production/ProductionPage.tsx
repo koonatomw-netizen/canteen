@@ -5,6 +5,10 @@ import { addCalendarDays, advanceIfStillCurrentDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
 import { formatDate, formatFoodVariant, formatQuantity } from '../../lib/format';
 import { requireSupabase } from '../../lib/supabase';
+import { readAll } from '../../lib/pagination';
+import { MenuPicker, SegmentedChoice } from '../../components/MenuPicker';
+import { RECENT_MENU_DAYS, recentMenuIds } from '../../lib/recentMenus';
+import { summarizeToday, type TodayBatchRow } from '../../lib/todaySummary';
 import { EmptyState, LoadingState, Notice } from '../../components/Feedback';
 import { PageTitle } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
@@ -56,6 +60,8 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [menuId, setMenuId] = useState(requestedMenuId ?? '');
   const [meatOptionId, setMeatOptionId] = useState('');
+  const [recentMenuIdList, setRecentMenuIdList] = useState<string[]>([]);
+  const [weekBatches, setWeekBatches] = useState<TodayBatchRow[]>([]);
   const [productionDate, setProductionDate] = useState(today);
   const [quantity, setQuantity] = useState('');
   const [expiryDate, setExpiryDate] = useState(today);
@@ -86,10 +92,12 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
   async function load() {
     setBusy(true);
     const db = requireSupabase();
-    const [menuResult, meatResult, batchResult] = await Promise.all([
+    const [menuResult, meatResult, batchResult, recentResult] = await Promise.all([
       db.from('menu_items').select('id, name, default_shelf_life_days').eq('active', true).is('deleted_at', null).order('name'),
       db.from('meat_options').select('id, name').eq('active', true).order('name'),
       db.from('production_batches').select('id, menu_id, menu_name_snapshot, production_date, quantity_produced, expiry_date, notes, meat_options(name)').is('deleted_at', null).order('production_date', { ascending: false }).limit(30),
+      // Separate from the 30-row history above, which can span fewer than 7 days.
+      readAll<TodayBatchRow>((from, to) => db.from('production_batches').select('id, menu_id, menu_name_snapshot, production_date, quantity_produced, created_at, meat_options(name)').is('deleted_at', null).gte('production_date', addCalendarDays(today, -(RECENT_MENU_DAYS - 1))).lte('production_date', today).order('id').range(from, to)),
     ]);
     if (menuResult.error || meatResult.error || batchResult.error) setError(menuResult.error?.message ?? meatResult.error?.message ?? batchResult.error?.message ?? 'Could not load production.');
     const availableMenus = (menuResult.data ?? []) as MenuItem[];
@@ -98,10 +106,16 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
     setMenus(availableMenus);
     setMeatOptions(availableMeats);
     setBatches((batchResult.data ?? []) as unknown as Batch[]);
-    setMenuId((current) => availableMenus.some((menu) => menu.id === current) ? current : availableMenus.find((menu) => menu.id === preference?.menuId)?.id || availableMenus[0]?.id || '');
-    setMeatOptionId((current) => availableMeats.some((meat) => meat.id === current) ? current : availableMeats.find((meat) => meat.id === preference?.meatOptionId)?.id || availableMeats[0]?.id || '');
+    setRecentMenuIdList(recentResult.error ? [] : recentMenuIds(recentResult.data, today));
+    setWeekBatches(recentResult.error ? [] : (recentResult.data as unknown as TodayBatchRow[]));
+    setMenuId((current) => availableMenus.some((menu) => menu.id === current) ? current : availableMenus.find((menu) => menu.id === preference?.menuId)?.id || (availableMenus.length === 1 ? availableMenus[0]!.id : ''));
+    setMeatOptionId((current) => availableMeats.some((meat) => meat.id === current) ? current : availableMeats.find((meat) => meat.id === preference?.meatOptionId)?.id || (availableMeats.length === 1 ? availableMeats[0]!.id : ''));
     setBusy(false);
   }
+
+  const todaySummary = summarizeToday(weekBatches, today);
+  const TODAY_MENU_LIMIT = 10;
+  const recentMenus = recentMenuIdList.map((id) => menus.find((menu) => menu.id === id)).filter((menu): menu is MenuItem => Boolean(menu));
 
   useEffect(() => { void load(); }, [today]);
   useEffect(() => {
@@ -251,14 +265,27 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
     <div className="workflow-grid production-grid">
       {showWriteControls && <section className="panel workflow-form-panel"><div className="panel-head"><div><span className="eyebrow">{t('NEW BATCH')}</span><h2>{t('What did you make?')}</h2></div><div className="production-panel-actions"><span className="form-panel-icon"><PackagePlus size={20} /></span>{embedded && <button type="button" className="button button-quiet button-small" onClick={() => setShowMenuDialog(true)}><Plus size={15} />{t('Add a menu')}</button>}</div></div>
         {menus.length === 0 && !busy ? <EmptyState title="Add a menu first" detail="Create a menu here, then record production." /> : meatOptions.length === 0 && !busy ? <EmptyState title="Add a meat option first" detail="Add a shared option such as beef, chicken, pork, or vegan in Manage." /> : <form className="data-form" onSubmit={addBatch}>
-          <div className="form-two-cols"><label>{t('Menu')}<select required value={menuId} disabled={!canEdit} onChange={(event) => { const next = event.target.value; setMenuId(next); rememberSelection(next, meatOptionId); }}>{menus.map((menu) => <option key={menu.id} value={menu.id}>{menu.name}</option>)}</select></label><label>{t('Meat option')}<select required value={meatOptionId} disabled={!canEdit} onChange={(event) => { const next = event.target.value; setMeatOptionId(next); rememberSelection(menuId, next); }}>{meatOptions.map((meat) => <option key={meat.id} value={meat.id}>{meat.name}</option>)}</select></label></div>
+          <div className="production-choice">
+            <div className="field-group"><span className="field-label" id="production-menu-label">{t('Menu')}</span>
+              <MenuPicker items={menus} value={menuId} disabled={!canEdit} labelledBy="production-menu-label" onAdd={() => setShowMenuDialog(true)} onChange={(next) => { setMenuId(next); rememberSelection(next, meatOptionId); }} />
+              {canEdit && recentMenus.length > 0 && <div className="recent-menus" role="group" aria-label={t('Made in the last 7 days')}><span className="recent-menus-label">{t('Made in the last 7 days')}</span><div className="recent-menus-list">{recentMenus.map((menu) => <button key={menu.id} type="button" className="recent-menu-chip" aria-pressed={menu.id === menuId} onClick={() => { setMenuId(menu.id); rememberSelection(menu.id, meatOptionId); }}>{menu.name}</button>)}</div></div>}
+            </div>
+            <div className="field-group"><span className="field-label" id="production-meat-label">{t('Meat option')}</span>
+              {meatOptions.length <= 5 ? <SegmentedChoice options={meatOptions} value={meatOptionId} disabled={!canEdit} labelledBy="production-meat-label" onChange={(next) => { setMeatOptionId(next); rememberSelection(menuId, next); }} /> : <select aria-labelledby="production-meat-label" required value={meatOptionId} disabled={!canEdit} onChange={(event) => { const next = event.target.value; setMeatOptionId(next); rememberSelection(menuId, next); }}><option value="">{t('Choose')}</option>{meatOptions.map((meat) => <option key={meat.id} value={meat.id}>{meat.name}</option>)}</select>}
+            </div>
+          </div>
           <div className="form-two-cols"><label>{t('Boxes prepared')}<input required type="number" min="1" step="1" inputMode="numeric" placeholder={t('e.g. 20')} value={quantity} disabled={!canEdit} onChange={(event) => setQuantity(event.target.value)} /></label><label>{t('Made on')}<span className="input-icon-wrap"><input required type="date" value={productionDate} disabled={!canEdit} onChange={(event) => setProductionDate(event.target.value)} /><CalendarDays size={16} /></span></label></div>
           <label>{t('Best before')}<input required type="date" min={productionDate} value={expiryDate} disabled={!canEdit} onChange={(event) => setExpiryDate(event.target.value)} /><small className="field-help">{t('Suggested from this menu’s shelf life. Change it if this batch needs a different date.')}</small></label>
           <label>{t('Note')} <span className="optional-label">{t('OPTIONAL')}</span><textarea rows={2} placeholder={t('Anything the next shift should know?')} value={notes} disabled={!canEdit} onChange={(event) => setNotes(event.target.value)} /></label>
           {canEdit && <DraftStatus status={draftStatus} />}
+          {canEdit && (!menuId || !meatOptionId) && <p className="field-help production-hint">{t('Choose a menu and a meat option.')}</p>}
           <div className="form-buttons"><button className="button button-primary" disabled={!canEdit || saving || !menuId || !meatOptionId}><Plus size={17} /> {saving ? t('Saving batch…') : t('Record production')}</button><button type="button" className="button button-quiet" onClick={() => void copyYesterday()} disabled={!canEdit || saving || !menus.length || !meatOptions.length}><Copy size={16} /> {t('Copy yesterday')}</button></div>
           <p className="form-footnote"><span /> {t('Quantities are checked against stock before any future deduction.')}</p>
         </form>}
+      </section>}
+      {showWriteControls && <section className="panel today-panel" aria-labelledby="today-panel-title"><div className="panel-head"><div><span className="eyebrow">{t('TODAY')}</span><h2 id="today-panel-title">{t('Made today')}</h2></div>{todaySummary.batchCount > 0 && <span className="today-total">{formatQuantity(todaySummary.totalBoxes)} {t('boxes')} · {todaySummary.batchCount} {t(todaySummary.batchCount === 1 ? 'batch' : 'batches')}</span>}</div>
+        {busy ? <LoadingState label="Loading batches…" /> : todaySummary.menus.length === 0 ? <p className="today-empty">{t('Nothing recorded yet today. Each batch you record appears here.')}</p> : <ul className="today-list">{todaySummary.menus.slice(0, TODAY_MENU_LIMIT).map((menu) => <li key={menu.key} className="today-item"><div className="today-item-head"><strong>{menu.name}</strong><span className="today-boxes">{formatQuantity(menu.boxes)} {t('boxes')}</span></div>{menu.meats.some((meat) => meat.name) && <p className="today-meats">{menu.meats.filter((meat) => meat.name).map((meat) => `${meat.name} ${formatQuantity(meat.boxes)}`).join(' · ')}</p>}</li>)}</ul>}
+        {todaySummary.menus.length > TODAY_MENU_LIMIT && <p className="today-more">+ {todaySummary.menus.length - TODAY_MENU_LIMIT} {t('more menus. See Recent batches below.')}</p>}
       </section>}
       <section className="panel production-history"><div className="panel-head"><div><span className="eyebrow">{t('YOUR DAILY RECORD')}</span><h2>{t('Recent batches')}</h2></div><div className="production-history-actions"><span className="count-chip">{batches.length} {t('BATCHES')}</span>{member?.role === 'front' && todayBatchIds.length > 0 && (selectingBatches ? <div className="production-bulk-actions"><button type="button" className="button button-quiet button-small" disabled={saving} onClick={() => setSelectedBatchIds(allTodayBatchesSelected ? [] : todayBatchIds)}>{t(allTodayBatchesSelected ? 'Clear selection' : 'Select all shown today')}</button><button type="button" className="button button-small production-bulk-remove" disabled={saving || selectedBatchIds.length === 0} onClick={() => void archiveSelectedBatches()}><Trash2 size={14} />{t('Remove selected')} ({selectedBatchIds.length})</button><button type="button" className="icon-button" title={t('Close selection')} aria-label={t('Close selection')} disabled={saving} onClick={() => { setSelectingBatches(false); setSelectedBatchIds([]); }}><X size={15} /></button></div> : <button type="button" className="button button-quiet button-small" disabled={saving} onClick={() => setSelectingBatches(true)}>{t('Select multiple')}</button>)}</div></div>
         {selectingBatches && <p className="production-bulk-hint">{t('Select the visible batches made today to remove them together. The removal is all-or-nothing.')}</p>}
