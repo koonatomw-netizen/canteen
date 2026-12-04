@@ -1997,3 +1997,71 @@ html[data-theme='dark'] .coliving-record-filters .button:not(.active):hover { co
 @media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
   .app-frame .sidebar .icon-button.small { width: var(--control-sm); height: var(--control-sm); min-width: var(--control-sm); min-height: var(--control-sm); }
 }
+
+/* Dark mode: surfaces that stayed light, which left light text on white (1.6-1.9:1). */
+html[data-theme='dark'] .app-frame :is(.closing-modal, .menu-create-dialog) { border-color: #35463b; background: #18231c; box-shadow: 0 24px 70px rgb(0 0 0 / 55%); }
+html[data-theme='dark'] .app-frame :is(.closing-modal-footer, .closing-batch-row) { border-color: #2c3b32; }
+html[data-theme='dark'] .app-frame .closing-quantity-cell { background: #1f2d25; }
+html[data-theme='dark'] .app-frame .record-day-status { border-color: #35563f; background: #1c2f23; }
+html[data-theme='dark'] .app-frame .record-day-status.closed { border-color: #6b3a28; background: #2e1f19; }
+html[data-theme='dark'] .app-frame .record-day-status.unknown { border-color: #5b4a1c; background: #2a2412; }
+html[data-theme='dark'] .app-frame .record-day-status-icon { background: #2a4634; color: #9fd0b0; }
+html[data-theme='dark'] .app-frame .record-day-status.closed .record-day-status-icon { background: #3a251d; color: #f3b9a1; }
+
+html[data-theme='dark'] .app-frame .record-day-date { background: #243629; color: #cfe0d4; }
+
+/* Dark mode text: light-theme greys and dark greens that had 1.9-3:1 on the dark surfaces. Generated from measurements of every role and page. */
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-blue > p,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-blue > span,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-green > p,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-green > span,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-green > strong > small,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-lilac > p,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-lilac > span,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-lilac > strong > small,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-peach > p,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-peach > span,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-peach > strong > small,
+html[data-theme='dark'] .app-frame div.bar-day > small,
+html[data-theme='dark'] .app-frame div.chart-caption > span,
+html[data-theme='dark'] .app-frame div.close-equation > span,
+html[data-theme='dark'] .app-frame div.closing-count-head > span,
+html[data-theme='dark'] .app-frame div.coliving-empty-state > span,
+html[data-theme='dark'] .app-frame div.manage-content > p.manage-help,
+html[data-theme='dark'] .app-frame div.member-admin-row > label.member-role-field,
+html[data-theme='dark'] .app-frame div.panel-head > div > p,
+html[data-theme='dark'] .app-frame div.panel-head > span.chart-legend,
+html[data-theme='dark'] .app-frame div.readonly-demo-banner > span > small,
+html[data-theme='dark'] .app-frame div.record-day-status-copy > p,
+html[data-theme='dark'] .app-frame div.report-meat-row > span.report-meat-waste,
+html[data-theme='dark'] .app-frame div.report-range-title > span > small,
+html[data-theme='dark'] .app-frame div.stock-summary-card > span.summary-note,
+html[data-theme='dark'] .app-frame div.topbar-left > div > span.eyebrow,
+html[data-theme='dark'] .app-frame div.total-chip > small,
+html[data-theme='dark'] .app-frame form.panel.closing-form > p.closing-submit-hint,
+html[data-theme='dark'] .app-frame form.settings-form > div.settings-footnote,
+html[data-theme='dark'] .app-frame label.member-active-field > span,
+html[data-theme='dark'] .app-frame section.panel.coliving-range > label,
+html[data-theme='dark'] .app-frame section.panel.report-menu-panel > span.chart-legend.report-menu-legend,
+html[data-theme='dark'] .app-frame section.workflow-tip > span > strong,
+html[data-theme='dark'] .app-frame span.coliving-range-title > span > small,
+html[data-theme='dark'] .app-frame span.coliving-summary-total > small,
+html[data-theme='dark'] .app-frame span.manage-item-name > small,
+html[data-theme='dark'] .app-frame span.money-input > span,
+html[data-theme='dark'] .app-frame span.photo-pick-copy > small,
+html[data-theme='dark'] .app-frame span.photo-pick-copy > strong,
+html[data-theme='dark'] .app-frame span.stock-card-sub > span,
+html[data-theme='dark'] .app-frame ul.menu-item-list > li > span,
+html[data-theme='dark'] .app-frame ul.report-guide-list.report-guide-more > li > small { color: #a9bcaf; }
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-blue > strong.report-currency,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-green > strong,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-lilac > strong,
+html[data-theme='dark'] .app-frame article.report-metric.report-metric-peach > strong,
+html[data-theme='dark'] .app-frame div.report-range-title > span > strong,
+html[data-theme='dark'] .app-frame div.total-chip > strong,
+html[data-theme='dark'] .app-frame form.panel.closing-form > label.closing-note,
+html[data-theme='dark'] .app-frame span.coliving-range-title > span > strong,
+html[data-theme='dark'] .app-frame ul.menu-item-list > li > strong { color: #e4eee7; }
+html[data-theme='dark'] .app-frame section.panel.report-guide > p.report-guide-calm { color: #3e9e67; }
+
+html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { background: #397b5b; }
