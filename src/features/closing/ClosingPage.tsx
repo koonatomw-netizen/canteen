@@ -5,7 +5,7 @@ import { PageTitle } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
 import { advanceIfStillCurrentDate, formatBusinessDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CLOSING_CHANGED_EVENT } from '../../lib/unclosedDays';
 import { formatFoodVariant, formatQuantity } from '../../lib/format';
 import { readLocalDraft, removeLocalDraft, writeLocalDraft, type DraftSaveStatus } from '../../lib/localDrafts';
@@ -299,7 +299,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
             <div className="closing-quantity-cell"><small>{t('AVAILABLE')}</small><strong>{formatQuantity(variant.quantity_available)}</strong><span>{t('boxes')}</span></div>
             <label className="closing-count-label"><span>{t('LEFT AT CLOSE')}</span><input aria-label={`${t('Boxes left for')} ${selectedMenu.name} ${variant.meat_name ?? t('option')}`} type="number" min="0" step="1" inputMode="numeric" value={counts[variant.key] ?? ''} onChange={(event) => setCounts((current) => ({ ...current, [variant.key]: event.target.value }))} disabled={!canEdit || alreadyClosed || saving} /><small>{t('boxes')}</small></label>
             <div className="closing-quantity-cell closing-sold-cell"><small>{t('SOLD')}</small><strong>{hasPhysicalCount ? formatQuantity(calculation?.sold ?? 0) : '—'}</strong><span>{t('boxes')}</span></div>
-            {variant.minimum_count > 0 && !alreadyClosed && <div className={belowMinimum(variant) ? 'adjustment-inline' : 'closing-footnote'}><AlertTriangle size={15} /><span>{t('Waste recorded on later days still needs these boxes. Count at least')} {formatQuantity(variant.minimum_count)} {t('boxes')}, {t('or correct the later waste record first.')}</span></div>}
+            {variant.minimum_count > 0 && !alreadyClosed && <div className={`closing-min-hint${belowMinimum(variant) ? ' below' : ''}`} role={belowMinimum(variant) ? 'alert' : undefined}><AlertTriangle size={16} aria-hidden="true" /><span>{t('Waste recorded on later days still needs these boxes. Count at least')} {formatQuantity(variant.minimum_count)} {t('boxes')}, {t('or correct the later waste record first.')} <Link to="/waste">{t('Open waste records')}</Link></span></div>}
             {calculation && calculation.adjustment > 0 && <div className="adjustment-inline"><AlertTriangle size={15} /><span>{t('Found')} {formatQuantity(calculation.adjustment)} {t('extra. Why?')}</span><select required aria-label={`${t('Reason for extra')} ${selectedMenu.name} ${variant.meat_name ?? t('option')} ${t('stock')}`} value={reasons[variant.key] ?? ''} onChange={(event) => setReasons((current) => ({ ...current, [variant.key]: event.target.value }))} disabled={!canEdit || alreadyClosed || saving}><option value="">{t('Choose a reason')}</option>{adjustmentReasons.map((reason) => <option key={reason} value={reason}>{t(reason)}</option>)}</select></div>}
           </article>;
         })}</div>
