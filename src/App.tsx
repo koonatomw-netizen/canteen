@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
+import { lazy, type ComponentType, type ReactNode } from 'react';
 import { AppShell } from './components/AppShell';
 import { LoadingState, Notice } from './components/Feedback';
 import { AuthProvider, useAuth } from './features/auth/AuthContext';
@@ -23,13 +23,7 @@ const StockPage = lazyPage(() => import('./features/stock/StockPage').then((m) =
 const WastePage = lazyPage(() => import('./features/waste/WastePage').then((m) => m.WastePage));
 const TodayPage = lazyPage(() => import('./features/home/TodayPage').then((m) => m.TodayPage));
 const ColivingPage = lazyPage(() => import('./features/coliving/ColivingPage').then((m) => m.ColivingPage));
-const BookingsPage = lazyPage(() => import('./features/bookings/BookingsPage').then((m) => m.BookingsPage));
-const PublicBookingPage = lazyPage(() => import('./features/bookings/PublicBookingPage').then((m) => m.PublicBookingPage));
-const BookingConfirmationPage = lazyPage(() => import('./features/bookings/BookingConfirmationPage').then((m) => m.BookingConfirmationPage));
-const MyBookingPage = lazyPage(() => import('./features/bookings/MyBookingPage').then((m) => m.MyBookingPage));
-const BookingPrivacyPage = lazyPage(() => import('./features/bookings/BookingPrivacyPage').then((m) => m.BookingPrivacyPage));
 import { canAccessRoute, homePathForRole } from './features/auth/permissions';
-import { isBookingHost, isPublicBookingPath } from './lib/bookingHost';
 import { useI18n } from './lib/i18n';
 import { ThemeProvider } from './lib/theme';
 import { LanguageToggle } from './components/LanguageToggle';
@@ -83,32 +77,10 @@ function AuthenticatedRoutes() {
     <Route path="activity" element={<RoleGate><ActivityPage /></RoleGate>} />
     <Route path="coliving" element={<RoleGate><ColivingPage view="dashboard" /></RoleGate>} />
     <Route path="coliving/records" element={<RoleGate><ColivingPage view="records" /></RoleGate>} />
-    <Route path="bookings" element={<RoleGate><BookingsPage /></RoleGate>} />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Route></Routes>;
 }
 
-/** Customer booking pages. On the booking host every other path goes to /book. */
-function PublicBookingRoutes({ redirectOthers = false }: { redirectOthers?: boolean }) {
-  return <Suspense fallback={<main className="auth-loading"><LoadingState /></main>}><Routes>
-    <Route path="book" element={<PublicBookingPage />} />
-    <Route path="booking/confirmation/:reference" element={<BookingConfirmationPage />} />
-    <Route path="my-booking" element={<MyBookingPage />} />
-    <Route path="privacy" element={<BookingPrivacyPage />} />
-    {redirectOthers && <Route path="*" element={<Navigate to="/book" replace />} />}
-  </Routes></Suspense>;
-}
-
-function ApplicationRoutes() {
-  const location = useLocation();
-  if (isPublicBookingPath(location.pathname)) return <PublicBookingRoutes />;
-  return <AuthenticatedRoutes />;
-}
-
 export default function App() {
-  // The customer booking domain never mounts staff authentication or staff routes.
-  if (isBookingHost(window.location.hostname)) {
-    return <ThemeProvider><I18nProvider><BrowserRouter><PublicBookingRoutes redirectOthers /></BrowserRouter></I18nProvider></ThemeProvider>;
-  }
-  return <ThemeProvider><I18nProvider><BrowserRouter><AuthProvider><ApplicationRoutes /></AuthProvider></BrowserRouter></I18nProvider></ThemeProvider>;
+  return <ThemeProvider><I18nProvider><BrowserRouter><AuthProvider><AuthenticatedRoutes /></AuthProvider></BrowserRouter></I18nProvider></ThemeProvider>;
 }
