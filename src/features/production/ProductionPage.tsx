@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Archive, ArrowRight, CalendarDays, Copy, Minus, PackagePlus, Plus, Trash2, X } from 'lucide-react';
+import { Archive, ArrowRight, CalendarDays, Copy, Minus, PackagePlus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { addCalendarDays, advanceIfStillCurrentDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
@@ -22,7 +22,7 @@ import { DuplicateProductionDialog } from './DuplicateProductionDialog';
 
 interface MenuItem { id: string; name: string; default_shelf_life_days: number; }
 interface MeatOption { id: string; name: string; }
-interface Batch { id: string; menu_id: string | null; menu_name_snapshot: string; production_date: string; quantity_produced: number; expiry_date: string; notes: string | null; meat_options: { name: string } | null; }
+interface Batch { id: string; menu_id: string | null; meat_option_id: string | null; menu_name_snapshot: string; production_date: string; quantity_produced: number; expiry_date: string; notes: string | null; meat_options: { name: string } | null; }
 interface ProductionDraft { menuId: string; meatOptionId: string; productionDate: string; quantity: string; expiryDate: string; notes: string; }
 interface ProductionPreference { menuId: string; meatOptionId: string; }
 interface PendingDuplicateBatch {
@@ -75,6 +75,9 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
   const [showMenuDialog, setShowMenuDialog] = useState(false);
   const [archiveBatchId, setArchiveBatchId] = useState<string | null>(null);
   const [archiveReason, setArchiveReason] = useState('');
+  const [editBatchId, setEditBatchId] = useState<string | null>(null);
+  const [editMeatId, setEditMeatId] = useState('');
+  const [editQuantity, setEditQuantity] = useState('');
   const [duplicatePrompt, setDuplicatePrompt] = useState<PendingDuplicateBatch | null>(null);
   const [selectingBatches, setSelectingBatches] = useState(false);
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
@@ -96,7 +99,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
     const [menuResult, meatResult, batchResult, recentResult] = await Promise.all([
       db.from('menu_items').select('id, name, default_shelf_life_days').eq('active', true).is('deleted_at', null).order('name'),
       db.from('meat_options').select('id, name').eq('active', true).order('name'),
-      db.from('production_batches').select('id, menu_id, menu_name_snapshot, production_date, quantity_produced, expiry_date, notes, meat_options(name)').is('deleted_at', null).order('production_date', { ascending: false }).limit(30),
+      db.from('production_batches').select('id, menu_id, meat_option_id, menu_name_snapshot, production_date, quantity_produced, expiry_date, notes, meat_options(name)').is('deleted_at', null).order('production_date', { ascending: false }).limit(30),
       // Separate from the 30-row history above, which can span fewer than 7 days.
       readAll<TodayBatchRow>((from, to) => db.from('production_batches').select('id, menu_id, meat_option_id, menu_name_snapshot, production_date, quantity_produced, created_at, meat_options(name)').is('deleted_at', null).gte('production_date', addCalendarDays(today, -(RECENT_MENU_DAYS - 1))).lte('production_date', today).order('id').range(from, to)),
     ]);
@@ -182,6 +185,28 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
       if (saveError) { setError(t(saveError.message)); setDuplicatePrompt(null); return; }
       setDuplicatePrompt(null); setSuccess(t('Production batch recorded.')); justSaved.current = true; setQuantity(''); setNotes(''); clearDraft(); await load();
     } catch { setError(t('Could not save the production batch. Check the connection and try again.')); setDuplicatePrompt(null); }
+    finally { setSaving(false); }
+  }
+
+  function startEditBatch(batch: Batch) {
+    setError(''); setSuccess(''); setArchiveBatchId(null);
+    setEditBatchId(batch.id); setEditMeatId(batch.meat_option_id ?? ''); setEditQuantity(String(batch.quantity_produced));
+  }
+
+  async function saveBatchCorrection(batch: Batch) {
+    if (!canEdit || saving) return;
+    const nextQuantity = Number(editQuantity);
+    if (!editMeatId) { setError(t('Choose a meat option.')); return; }
+    if (!Number.isInteger(nextQuantity) || nextQuantity < 1) { setError(t('Enter a whole number of boxes of 1 or more.')); return; }
+    if (editMeatId === batch.meat_option_id && nextQuantity === batch.quantity_produced) { setEditBatchId(null); return; }
+    const foodName = formatFoodVariant(batch.menu_name_snapshot, batch.meat_options?.name);
+    if (!window.confirm(`${t('Correct')} ${foodName} (${formatDate(batch.production_date)})? ${t('Stock will be changed to match, and the change is saved in the activity log.')}`)) return;
+    setError(''); setSuccess(''); setSaving(true);
+    try {
+      const { error: correctError } = await requireSupabase().rpc('correct_production_batch', { p_batch_id: batch.id, p_meat_option_id: editMeatId, p_quantity_produced: nextQuantity });
+      if (correctError) setError(t(correctError.message));
+      else { setSuccess(t('Production entry corrected.')); setEditBatchId(null); await load(); }
+    } catch { setError(t('Could not correct this production entry. Check the connection and try again.')); }
     finally { setSaving(false); }
   }
 
@@ -303,7 +328,13 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
       </section>}
       <section className="panel production-history"><div className="panel-head"><div><span className="eyebrow">{t('YOUR DAILY RECORD')}</span><h2>{t('Recent batches')}</h2></div><div className="production-history-actions"><span className="count-chip">{batches.length} {t('BATCHES')}</span>{member?.role === 'front' && todayBatchIds.length > 0 && (selectingBatches ? <div className="production-bulk-actions"><button type="button" className="button button-quiet button-small" disabled={saving} onClick={() => setSelectedBatchIds(allTodayBatchesSelected ? [] : todayBatchIds)}>{t(allTodayBatchesSelected ? 'Clear selection' : 'Select all shown today')}</button><button type="button" className="button button-small production-bulk-remove" disabled={saving || selectedBatchIds.length === 0} onClick={() => void archiveSelectedBatches()}><Trash2 size={14} />{t('Remove selected')} ({selectedBatchIds.length})</button><button type="button" className="icon-button" title={t('Close selection')} aria-label={t('Close selection')} disabled={saving} onClick={() => { setSelectingBatches(false); setSelectedBatchIds([]); }}><X size={15} /></button></div> : <button type="button" className="button button-quiet button-small" disabled={saving} onClick={() => setSelectingBatches(true)}>{t('Select multiple')}</button>)}</div></div>
         {selectingBatches && <p className="production-bulk-hint">{t('Select the visible batches made today to remove them together. The removal is all-or-nothing.')}</p>}
-        {busy ? <LoadingState label="Loading batches…" /> : batches.length === 0 ? <EmptyState title={t('No batches recorded yet')} detail={t('Your production history will grow with every kitchen day.')} /> : <div className="batch-table-wrap"><table className="data-table data-table-stack"><thead><tr><th>{t('Food & batch')}</th><th>{t('Made')}</th><th>{t('Prepared')}</th><th>{t('Best before')}</th></tr></thead><tbody>{batches.map((batch) => <Fragment key={batch.id}><tr><td>{selectingBatches && member?.role === 'front' && batch.production_date === today && <label className="production-batch-select"><input type="checkbox" checked={selectedBatchIds.includes(batch.id)} disabled={saving} onChange={() => toggleBatchSelection(batch.id)} /><span>{t('Select batch')}</span></label>}<strong>{formatFoodVariant(batch.menu_name_snapshot, batch.meat_options?.name)}</strong><small className="cell-subtle">{t('Batch')} · {batch.id.slice(0, 8).toUpperCase()}</small>{showArchiveControls && !selectingBatches && (isAdmin || batch.production_date === today) && archiveBatchId !== batch.id && <button type="button" className="batch-archive-link" disabled={!canArchiveBatch || saving} onClick={() => { setError(''); setSuccess(''); if (isAdmin) { setArchiveBatchId(batch.id); setArchiveReason(''); } else void archiveBatch(batch); }}>{isAdmin ? <Archive size={12} /> : <Trash2 size={12} />}{t(isAdmin ? 'Archive wrong entry' : 'Remove production entry')}</button>}</td><td data-label={t('Made')}>{formatDate(batch.production_date)}</td><td data-label={t('Prepared')}><span className="quantity-cell">{formatQuantity(batch.quantity_produced)} {t('boxes')}</span></td><td data-label={t('Best before')}>{formatDate(batch.expiry_date)}</td></tr>
+        {busy ? <LoadingState label="Loading batches…" /> : batches.length === 0 ? <EmptyState title={t('No batches recorded yet')} detail={t('Your production history will grow with every kitchen day.')} /> : <div className="batch-table-wrap"><table className="data-table data-table-stack"><thead><tr><th>{t('Food & batch')}</th><th>{t('Made')}</th><th>{t('Prepared')}</th><th>{t('Best before')}</th></tr></thead><tbody>{batches.map((batch) => <Fragment key={batch.id}><tr><td>{selectingBatches && member?.role === 'front' && batch.production_date === today && <label className="production-batch-select"><input type="checkbox" checked={selectedBatchIds.includes(batch.id)} disabled={saving} onChange={() => toggleBatchSelection(batch.id)} /><span>{t('Select batch')}</span></label>}<strong>{formatFoodVariant(batch.menu_name_snapshot, batch.meat_options?.name)}</strong><small className="cell-subtle">{t('Batch')} · {batch.id.slice(0, 8).toUpperCase()}</small>{showArchiveControls && !selectingBatches && (isAdmin || batch.production_date === today) && archiveBatchId !== batch.id && <button type="button" className="batch-archive-link" disabled={!canArchiveBatch || saving} onClick={() => { setError(''); setSuccess(''); if (isAdmin) { setArchiveBatchId(batch.id); setArchiveReason(''); } else void archiveBatch(batch); }}>{isAdmin ? <Archive size={12} /> : <Trash2 size={12} />}{t(isAdmin ? 'Archive wrong entry' : 'Remove production entry')}</button>}{canEdit && !selectingBatches && (isAdmin || batch.production_date === today) && editBatchId !== batch.id && <button type="button" className="batch-archive-link" disabled={saving} onClick={() => startEditBatch(batch)}><Pencil size={12} />{t('Edit meat or quantity')}</button>}</td><td data-label={t('Made')}>{formatDate(batch.production_date)}</td><td data-label={t('Prepared')}><span className="quantity-cell">{formatQuantity(batch.quantity_produced)} {t('boxes')}</span></td><td data-label={t('Best before')}>{formatDate(batch.expiry_date)}</td></tr>
+            {editBatchId === batch.id && <tr className="batch-archive-row"><td colSpan={4}><form className="reopen-reason-form batch-archive-form" onSubmit={(event) => { event.preventDefault(); void saveBatchCorrection(batch); }}>
+              <p>{t('Fix the meat option or the number of boxes. This works only while nothing has been sold, wasted or counted from this batch and its day is still open.')}</p>
+              <label>{t('Meat option')}<select required value={editMeatId} disabled={saving} onChange={(event) => setEditMeatId(event.target.value)}><option value="">{t('Choose')}</option>{meatOptions.map((meat) => <option key={meat.id} value={meat.id}>{meat.name}</option>)}</select></label>
+              <label>{t('Boxes prepared')}<input required type="number" min="1" step="1" inputMode="numeric" value={editQuantity} disabled={saving} onChange={(event) => setEditQuantity(event.target.value)} /></label>
+              <div className="reopen-reason-actions"><button type="button" className="button button-quiet" disabled={saving} onClick={() => setEditBatchId(null)}>{t('Cancel')}</button><button className="button button-primary" disabled={saving || !editMeatId || Number(editQuantity) < 1}><Pencil size={15} />{saving ? t('Saving…') : t('Save correction')}</button></div>
+            </form></td></tr>}
             {archiveBatchId === batch.id && <tr className="batch-archive-row"><td colSpan={4}><form className="reopen-reason-form batch-archive-form" onSubmit={(event) => { event.preventDefault(); void archiveBatch(batch); }}>
               <p>{t('Use this only for a batch entered by mistake. Its')} {formatQuantity(batch.quantity_produced)} {t('boxes are removed from stock, and the reason is saved in the activity log.')}</p>
               <label>{t('Why is this batch wrong?')}<textarea rows={2} required minLength={3} maxLength={500} value={archiveReason} disabled={!isAdmin || saving} placeholder={t('For example: test entry, wrong menu, entered twice')} onChange={(event) => setArchiveReason(event.target.value)} /></label>
