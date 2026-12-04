@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Archive, ArrowRight, CalendarDays, Copy, PackagePlus, Plus, Trash2, X } from 'lucide-react';
+import { Archive, ArrowRight, CalendarDays, Copy, Minus, PackagePlus, Plus, Trash2, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { addCalendarDays, advanceIfStillCurrentDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
@@ -9,6 +9,7 @@ import { readAll } from '../../lib/pagination';
 import { MenuPicker, SegmentedChoice } from '../../components/MenuPicker';
 import { RECENT_MENU_DAYS, recentMenuIds } from '../../lib/recentMenus';
 import { summarizeToday, type TodayBatchRow } from '../../lib/todaySummary';
+import { lastQuantityFor } from '../../lib/lastQuantity';
 import { EmptyState, LoadingState, Notice } from '../../components/Feedback';
 import { PageTitle } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
@@ -97,7 +98,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
       db.from('meat_options').select('id, name').eq('active', true).order('name'),
       db.from('production_batches').select('id, menu_id, menu_name_snapshot, production_date, quantity_produced, expiry_date, notes, meat_options(name)').is('deleted_at', null).order('production_date', { ascending: false }).limit(30),
       // Separate from the 30-row history above, which can span fewer than 7 days.
-      readAll<TodayBatchRow>((from, to) => db.from('production_batches').select('id, menu_id, menu_name_snapshot, production_date, quantity_produced, created_at, meat_options(name)').is('deleted_at', null).gte('production_date', addCalendarDays(today, -(RECENT_MENU_DAYS - 1))).lte('production_date', today).order('id').range(from, to)),
+      readAll<TodayBatchRow>((from, to) => db.from('production_batches').select('id, menu_id, meat_option_id, menu_name_snapshot, production_date, quantity_produced, created_at, meat_options(name)').is('deleted_at', null).gte('production_date', addCalendarDays(today, -(RECENT_MENU_DAYS - 1))).lte('production_date', today).order('id').range(from, to)),
     ]);
     if (menuResult.error || meatResult.error || batchResult.error) setError(menuResult.error?.message ?? meatResult.error?.message ?? batchResult.error?.message ?? 'Could not load production.');
     const availableMenus = (menuResult.data ?? []) as MenuItem[];
@@ -114,6 +115,19 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
   }
 
   const todaySummary = summarizeToday(weekBatches, today);
+  const lastQuantity = menuId && meatOptionId ? lastQuantityFor(weekBatches, menuId, meatOptionId) : null;
+  const suggestedQuantity = useRef<string | null>(null);
+  const justSaved = useRef(false);
+  const previousSelection = useRef('');
+  // Suggest the last quantity for this menu and meat, but never overwrite what staff typed,
+  // and leave the field empty right after saving (the saved batch becomes the new "last").
+  useEffect(() => {
+    const selection = `${menuId}|${meatOptionId}`;
+    if (previousSelection.current !== selection) { previousSelection.current = selection; justSaved.current = false; }
+    if (justSaved.current || !canEdit || !menuId || !meatOptionId) return;
+    const suggestion = lastQuantity === null ? '' : String(lastQuantity);
+    if (quantity === '' || quantity === suggestedQuantity.current) { suggestedQuantity.current = suggestion || null; setQuantity(suggestion); }
+  }, [menuId, meatOptionId, lastQuantity]);
   const TODAY_MENU_LIMIT = 10;
   const recentMenus = recentMenuIdList.map((id) => menus.find((menu) => menu.id === id)).filter((menu): menu is MenuItem => Boolean(menu));
 
@@ -155,7 +169,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
         menu_id: menuId, meat_option_id: meatOptionId, production_date: productionDate, quantity_produced: Number(quantity), expiry_date: expiryDate, notes: notes.trim() || null,
       });
       if (saveError) setError(saveError.message);
-      else { setSuccess(t('Production batch recorded.')); setQuantity(''); setNotes(''); clearDraft(); await load(); }
+      else { setSuccess(t('Production batch recorded.')); justSaved.current = true; setQuantity(''); setNotes(''); clearDraft(); await load(); }
     } catch { setError(t('Could not check or save production. Check the connection and try again.')); }
     finally { setSaving(false); }
   }
@@ -166,7 +180,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
     try {
       const { error: saveError } = await requireSupabase().from('production_batches').insert(duplicatePrompt.batch);
       if (saveError) { setError(t(saveError.message)); setDuplicatePrompt(null); return; }
-      setDuplicatePrompt(null); setSuccess(t('Production batch recorded.')); setQuantity(''); setNotes(''); clearDraft(); await load();
+      setDuplicatePrompt(null); setSuccess(t('Production batch recorded.')); justSaved.current = true; setQuantity(''); setNotes(''); clearDraft(); await load();
     } catch { setError(t('Could not save the production batch. Check the connection and try again.')); setDuplicatePrompt(null); }
     finally { setSaving(false); }
   }
@@ -274,7 +288,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
               {meatOptions.length <= 5 ? <SegmentedChoice options={meatOptions} value={meatOptionId} disabled={!canEdit} labelledBy="production-meat-label" onChange={(next) => { setMeatOptionId(next); rememberSelection(menuId, next); }} /> : <select aria-labelledby="production-meat-label" required value={meatOptionId} disabled={!canEdit} onChange={(event) => { const next = event.target.value; setMeatOptionId(next); rememberSelection(menuId, next); }}><option value="">{t('Choose')}</option>{meatOptions.map((meat) => <option key={meat.id} value={meat.id}>{meat.name}</option>)}</select>}
             </div>
           </div>
-          <div className="form-two-cols"><label>{t('Boxes prepared')}<input required type="number" min="1" step="1" inputMode="numeric" placeholder={t('e.g. 20')} value={quantity} disabled={!canEdit} onChange={(event) => setQuantity(event.target.value)} /></label><label>{t('Made on')}<span className="input-icon-wrap"><input required type="date" value={productionDate} disabled={!canEdit} onChange={(event) => setProductionDate(event.target.value)} /><CalendarDays size={16} /></span></label></div>
+          <div className="form-two-cols"><div className="field-group"><span className="field-label" id="production-quantity-label">{t('Boxes prepared')}</span><div className="qty-stepper"><button type="button" className="qty-step" aria-label={t('Decrease boxes')} disabled={!canEdit || (Number(quantity) || 0) <= 1} onClick={() => setQuantity(String(Math.max(1, (Number(quantity) || 0) - 1)))}><Minus size={20} /></button><input aria-labelledby="production-quantity-label" required type="number" min="1" step="1" inputMode="numeric" placeholder={t('e.g. 20')} value={quantity} disabled={!canEdit} onChange={(event) => setQuantity(event.target.value)} /><button type="button" className="qty-step" aria-label={t('Increase boxes')} disabled={!canEdit} onClick={() => setQuantity(String((Number(quantity) || 0) + 1))}><Plus size={20} /></button></div>{lastQuantity !== null && <small className="field-help">{t('Last made')}: {formatQuantity(lastQuantity)} {t('boxes')}</small>}</div><label>{t('Made on')}<span className="input-icon-wrap"><input required type="date" value={productionDate} disabled={!canEdit} onChange={(event) => setProductionDate(event.target.value)} /><CalendarDays size={16} /></span></label></div>
           <label>{t('Best before')}<input required type="date" min={productionDate} value={expiryDate} disabled={!canEdit} onChange={(event) => setExpiryDate(event.target.value)} /><small className="field-help">{t('Suggested from this menu’s shelf life. Change it if this batch needs a different date.')}</small></label>
           <label>{t('Note')} <span className="optional-label">{t('OPTIONAL')}</span><textarea rows={2} placeholder={t('Anything the next shift should know?')} value={notes} disabled={!canEdit} onChange={(event) => setNotes(event.target.value)} /></label>
           {canEdit && <DraftStatus status={draftStatus} />}

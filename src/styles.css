@@ -1885,3 +1885,11 @@ html[data-theme='dark'] .today-meats, html[data-theme='dark'] .today-more { colo
 @media (max-width: 560px) { .unclosed-banner { flex-wrap: wrap; } .unclosed-banner p { flex-basis: calc(100% - 40px); } .unclosed-banner .button { width: 100%; justify-content: center; } }
 html[data-theme='dark'] .unclosed-banner { border-color: #5b4a1c; background: #2a2412; color: #f0dca4; }
 html[data-theme='dark'] .unclosed-banner > svg { color: #e0b24e; }
+
+/* Boxes prepared: big +/- buttons around the number. */
+.qty-stepper { display: flex; align-items: stretch; gap: 8px; }
+.qty-stepper input { flex: 1; min-width: 0; min-height: 52px; text-align: center; font-size: 18px; font-weight: 700; }
+.qty-step { display: grid; place-items: center; flex: 0 0 52px; min-height: 52px; border: 1px solid #cfdccf; border-radius: 10px; background: #fff; color: #2c3f34; }
+.qty-step:hover:not(:disabled) { border-color: #9bc5a3; background: #f1f7f0; }
+.qty-step:focus-visible { outline: 3px solid #9bc5a3; outline-offset: 2px; }
+html[data-theme='dark'] .qty-step { border-color: #3b5043; background: #1b2820; color: #e4eee7; }
