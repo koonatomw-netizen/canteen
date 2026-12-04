@@ -1791,7 +1791,6 @@ html[data-theme='dark'] .app-frame .report-trend-point.partial { fill: #18231c; 
 
 /* Production form: one clear Menu field, quick picks under it, large meat buttons. */
 .production-grid { grid-template-columns: minmax(0, 1fr); }
-.production-grid > .workflow-form-panel { max-width: 760px; }
 .production-choice { display: grid; gap: 18px; }
 .field-group { display: grid; gap: 8px; }
 .field-label { color: #3d5246; font-size: 13px; font-weight: 700; }
@@ -1868,6 +1867,7 @@ html[data-theme='dark'] :is(.picker-list, .report-record-list, .dashboard-dialog
 @media (min-width: 1180px) {
   .production-grid { grid-template-columns: minmax(0, 760px) minmax(300px, 1fr); align-items: start; }
   .production-grid > .production-history { grid-column: 1 / -1; }
+  .production-grid > .workflow-form-panel { max-width: 760px; }
   .production-grid > .today-panel { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b5c6ba transparent; }
 }
 html[data-theme='dark'] .today-total { background: #22342a; color: #bfe0cb; }
@@ -1934,3 +1934,32 @@ html[data-theme='dark'] .closing-min-hint.below svg { color: #f08a5e; }
   .closing-count-head span { white-space: nowrap; }
   .closing-quantity-cell small, .closing-count-label > span { display: none; }
 }
+
+/* Dark mode: controls that kept their light-theme colours and were unreadable (1.9-3:1). */
+html[data-theme='dark'] .manage-tab { color: #b8c9be; }
+html[data-theme='dark'] .manage-tab:hover { color: #e4eee7; }
+html[data-theme='dark'] .manage-tab.active { color: #e4eee7; }
+html[data-theme='dark'] .coliving-entry-voucher { border-color: #3f6a4c; background: #22362b; color: #cfe8d4; }
+html[data-theme='dark'] .coliving-entry-voucher:hover:not(:disabled) { border-color: #5e9a72; background: #2a4434; }
+html[data-theme='dark'] .coliving-entry-gym { border-color: #55497a; background: #2b2640; color: #d9d0f0; }
+html[data-theme='dark'] .coliving-entry-gym:hover:not(:disabled) { border-color: #7b6ca8; background: #342d4d; }
+html[data-theme='dark'] .coliving-entry-voucher.is-active { border-color: #66ad77; background: #2c4a37; color: #e4f6e8; box-shadow: 0 0 0 3px rgb(102 173 119 / 25%); }
+html[data-theme='dark'] .coliving-entry-gym.is-active { border-color: #9683bf; background: #3a3158; color: #efe9fb; box-shadow: 0 0 0 3px rgb(150 131 191 / 28%); }
+html[data-theme='dark'] .batch-archive-link, html[data-theme='dark'] .page-content .batch-archive-link { color: #f3b9a1; }
+html[data-theme='dark'] .batch-archive-link:disabled { color: #8d9a91; }
+@media (pointer: coarse), (max-width: 1024px) {
+  html[data-theme='dark'] .batch-archive-link, html[data-theme='dark'] .page-content .batch-archive-link { border-color: #6b3a28; background: #33201a; }
+}
+html[data-theme='dark'] .report-no-waste-toggle { border-color: #3f5a49; color: #9fd0b0; }
+html[data-theme='dark'] .report-guide-more summary { color: #b8c9be; }
+html[data-theme='dark'] .language-toggle:not(.compact) { border-color: #3b5043; background: #1b2820; color: #dbe9df; }
+html[data-theme='dark'] .language-toggle:not(.compact):hover { border-color: #5a7566; background: #243629; }
+/* The editable display name in Users & roles is meant to look like plain text, not a dark field. */
+html[data-theme='dark'] .app-frame .member-name-input { border-color: transparent; background-color: transparent; }
+
+/* Touch: the collapsible "not enough data" row in reports. */
+@media (pointer: coarse), (max-width: 1024px) {
+  .report-guide-more summary { min-height: 44px; }
+}
+html[data-theme='dark'] .coliving-record-filters .button:not(.active) { color: #b8c9be; }
+html[data-theme='dark'] .coliving-record-filters .button:not(.active):hover { color: #e4eee7; }
