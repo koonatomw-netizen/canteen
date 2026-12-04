@@ -83,6 +83,10 @@ select ok(exists (
 update public.waste_records set deleted_at = null where id = '00000000-0000-4000-8000-000000000301';
 select is((select quantity_remaining from public.v_stock_by_batch where id = '00000000-0000-4000-8000-000000000201'), 7, 'restoring waste reapplies the batch deduction');
 
+-- Days close in order: yesterday has batches, so it counts as already closed before today is closed here.
+insert into public.daily_closings (business_date, version, status, closed_at)
+values (timezone('Asia/Bangkok', now())::date - 1, 1, 'closed', now());
+
 select throws_ok(
   $$select public.close_canteen_day(
     timezone('Asia/Bangkok', now())::date,
