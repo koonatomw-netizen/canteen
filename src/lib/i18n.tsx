@@ -250,6 +250,7 @@ const thai: Record<string, string> = {
   'Adding…': 'กำลังเพิ่ม…', 'Add more receipt photos': 'เพิ่มรูปใบเสร็จอีก', 'Adjustment': 'การปรับยอด', 'After': 'หลังแก้ไข', 'A GOOD WAY TO SEE A TREND': 'ดูแนวโน้มได้ง่ายขึ้น',
   'Apply the database migrations, then restart': 'ใช้ migration ของฐานข้อมูล แล้วเริ่มใหม่', 'at': 'เวลา', 'Available': 'ยอดที่มี', 'Bangkok time and Thai baht stay fixed for consistent daily reports. Default shelf life applies to new menus; existing menu shelf lives remain separately editable.': 'ใช้เวลาในกรุงเทพฯ และเงินบาทเพื่อให้รายงานสอดคล้องกัน อายุอาหารเริ่มต้นใช้กับเมนูใหม่ และยังแก้แยกในแต่ละเมนูได้',
   'BATCH': 'batch', 'batches recorded': 'batch ที่บันทึกแล้ว', 'Batch made': 'ผลิต batch วันที่', 'because no production was recorded today.': 'เนื่องจากวันนี้ไม่มีการบันทึกการผลิต',
+  'Counts saved at this closing (boxes)': 'ยอดที่บันทึกตอนปิดวันรอบนี้ (กล่อง)', 'Total': 'รวม', 'Last round': 'รอบก่อน',
   'Before': 'ก่อนแก้ไข', 'Both start and end dates are included.': 'นับรวมทั้งวันเริ่มต้นและวันสิ้นสุด', 'Close details': 'ปิดรายละเอียด', 'Connect your workspace.': 'เชื่อมต่อพื้นที่ทำงาน',
   'Copy': 'คัดลอก', 'date unavailable': 'ไม่มีข้อมูลวันที่', 'days closed in this range': 'วันที่ปิดวันในช่วงนี้', 'day shelf life': 'วัน', 'Display name for': 'ชื่อที่แสดงของ',
   'Download a CSV': 'ดาวน์โหลด CSV', 'EVENTS': 'เหตุการณ์', 'excluded from waste': 'ไม่รวมในของเสีย', 'Expense by store': 'ค่าใช้จ่ายแยกตามร้าน', 'EXPENSES': 'ค่าใช้จ่าย',

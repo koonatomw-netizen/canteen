@@ -2065,3 +2065,13 @@ html[data-theme='dark'] .app-frame ul.menu-item-list > li > strong { color: #e4e
 html[data-theme='dark'] .app-frame section.panel.report-guide > p.report-guide-calm { color: #3e9e67; }
 
 html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { background: #397b5b; }
+
+/* Closing counts inside the activity log */
+.audit-closing-counts { margin: 10px 0; overflow-x: auto; }
+.audit-closing-counts table { width: 100%; max-width: 640px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.audit-closing-counts caption { margin-bottom: 4px; text-align: left; font-weight: 700; }
+.audit-closing-counts :is(th, td) { padding: 6px 8px; border-bottom: 1px solid rgba(128, 148, 134, .3); text-align: right; vertical-align: top; }
+.audit-closing-counts :is(th, td):first-child { padding-left: 0; text-align: left; }
+.audit-closing-counts tbody th { font-weight: 500; }
+.audit-closing-counts small { display: block; margin-top: 2px; font-size: 12px; }
+.closing-previous-count { grid-column: 1 / -1; margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
