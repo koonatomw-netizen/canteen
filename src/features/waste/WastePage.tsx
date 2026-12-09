@@ -396,7 +396,7 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
       <div className="record-day-status-copy">
         <span className="eyebrow">{t(currentDayStatus === 'closed' ? 'DAY CLOSED' : currentDayStatus === 'open' ? 'DAY OPEN' : 'CHECKING DAY STATUS')}</span>
         <h2>{t(mode === 'waste' ? 'Food discarded' : 'Taken after closing')}</h2>
-        <p>{t(currentDayStatus === 'closed' ? 'This day is closed. Record food taken out here.' : currentDayStatus === 'open' ? 'Record discarded food during the open day.' : 'Checking the day status before allowing a stock change.')}</p>
+        <p>{t(currentDayStatus === 'closed' ? 'This day is closed. Record food taken out here.' : currentDayStatus === 'open' ? 'Record discarded food during the open day.' : 'Checking the day status before allowing a stock change.')}</p>{currentDayStatus === 'closed' && <p className="field-help">{t('Cooked or counted more after closing?')} <Link to="/closing">{t('Reopen today in Daily closing')}</Link></p>}
       </div>
       <span className="record-day-date">{formatBusinessDate(currentBusinessDate)}</span>
     </section> : <section className="record-mode-selector" aria-labelledby="record-mode-title">

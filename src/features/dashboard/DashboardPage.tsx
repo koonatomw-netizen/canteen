@@ -6,6 +6,7 @@ import { PageTitle } from '../../components/PageTitle';
 import { StatusBadge } from '../../components/StatusBadge';
 import { addCalendarDays, formatBangkokTime, formatBusinessDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
+import { mealOf } from '../../lib/meal';
 import { formatBaht, formatFoodVariant, formatQuantity } from '../../lib/format';
 import { getExpiryStatus } from '../../lib/stock';
 import { requireSupabase } from '../../lib/supabase';
@@ -14,11 +15,11 @@ import { canViewAdminWorkflow } from '../auth/permissions';
 import { useI18n } from '../../lib/i18n';
 
 interface Production { id: string; menu_name_snapshot: string; production_date: string; expiry_date: string; quantity_produced: number; notes: string | null; created_at: string; meat_options: { name: string } | null; }
-interface Waste { id: string; quantity: number; reason: string; notes: string | null; waste_date: string; created_at: string; production_batches: { menu_name_snapshot: string; production_date: string; meat_options: { name: string } | null } | null; }
-interface StockOut { id: string; quantity: number; reason: string; notes: string | null; removal_date: string; created_at: string; counts_as_waste?: boolean; production_batches: { menu_name_snapshot: string; production_date: string; meat_options: { name: string } | null } | null; }
+interface Waste { id: string; quantity: number; reason: string; notes: string | null; waste_date: string; created_at: string; production_batches: { menu_name_snapshot: string; production_date: string; created_at?: string; meat_options: { name: string } | null } | null; }
+interface StockOut { id: string; quantity: number; reason: string; notes: string | null; removal_date: string; created_at: string; counts_as_waste?: boolean; production_batches: { menu_name_snapshot: string; production_date: string; created_at?: string; meat_options: { name: string } | null } | null; }
 interface Stock { id: string; menu_name: string; production_date: string; expiry_date: string; quantity_remaining: number; }
 interface Expense { id: string; amount_thb: number; notes: string | null; created_at: string; stores: { name: string } | null; expense_categories: { name: string } | null; }
-interface ClosingCount { production_batch_id: string; expected_quantity: number; physical_remaining_quantity: number; calculated_sold_quantity: number; stock_adjustment_quantity: number; adjustment_reason: string | null; production_batches: { menu_name_snapshot: string; production_date: string; meat_options: { name: string } | null } | null; }
+interface ClosingCount { production_batch_id: string; expected_quantity: number; physical_remaining_quantity: number; calculated_sold_quantity: number; stock_adjustment_quantity: number; adjustment_reason: string | null; production_batches: { menu_name_snapshot: string; production_date: string; created_at?: string; meat_options: { name: string } | null } | null; }
 interface Closing { business_date: string; status: 'open' | 'closed' | 'reopened'; version: number; closed_at: string | null; note: string | null; closing_batch_counts: ClosingCount[]; }
 type DashboardDetail = 'production' | 'closing' | 'stock' | 'waste' | 'stock-out' | 'expenses';
 type DashboardRange = 'today' | '7days' | 'month';
@@ -90,8 +91,8 @@ export function DashboardPage() {
       const db = requireSupabase();
       const [productionResult, wasteResult, stockOutResult, stockResult, expenseResult, closingResult] = await Promise.all([
         db.from('production_batches').select('id, menu_name_snapshot, production_date, expiry_date, quantity_produced, notes, created_at, meat_options(name)').gte('production_date', rangeStart).lte('production_date', today).is('deleted_at', null).order('created_at', { ascending: false }),
-        db.from('waste_records').select('id, quantity, reason, notes, waste_date, created_at, production_batches(menu_name_snapshot, production_date, meat_options(name))').gte('waste_date', rangeStart).lte('waste_date', today).is('deleted_at', null).order('created_at', { ascending: false }),
-        db.from('post_close_stock_outs').select('id, quantity, reason, notes, removal_date, created_at, counts_as_waste, production_batches(menu_name_snapshot, production_date, meat_options(name))').gte('removal_date', rangeStart).lte('removal_date', today).is('deleted_at', null).order('created_at', { ascending: false }),
+        db.from('waste_records').select('id, quantity, reason, notes, waste_date, created_at, production_batches(menu_name_snapshot, production_date, created_at, meat_options(name))').gte('waste_date', rangeStart).lte('waste_date', today).is('deleted_at', null).order('created_at', { ascending: false }),
+        db.from('post_close_stock_outs').select('id, quantity, reason, notes, removal_date, created_at, counts_as_waste, production_batches(menu_name_snapshot, production_date, created_at, meat_options(name))').gte('removal_date', rangeStart).lte('removal_date', today).is('deleted_at', null).order('created_at', { ascending: false }),
         db.from('v_stock_by_batch').select('id, menu_name, production_date, expiry_date, quantity_remaining').gt('quantity_remaining', 0).order('expiry_date'),
         canViewExpenses ? db.from('expenses').select('id, amount_thb, notes, created_at, stores(name), expense_categories(name)').gte('expense_date', rangeStart).lte('expense_date', today).is('deleted_at', null).order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
         db.from('daily_closings').select('business_date, status, version, closed_at, note, closing_batch_counts(production_batch_id, expected_quantity, physical_remaining_quantity, calculated_sold_quantity, stock_adjustment_quantity, adjustment_reason, production_batches(menu_name_snapshot, production_date, meat_options(name)))').gte('business_date', rangeStart).lte('business_date', today).order('business_date').order('version'),
@@ -124,6 +125,12 @@ export function DashboardPage() {
   // Compare like with like: only waste from food made inside this period, so yesterday's batches binned today cannot push a day over 100%.
   const periodWasteTotal = waste.filter((row) => (row.production_batches?.production_date ?? '') >= rangeStart).reduce((sum, row) => sum + Number(row.quantity), 0);
   const wasteRate = producedTotal > 0 ? `${Math.round(periodWasteTotal / producedTotal * 100)}%` : '—';
+  // Lunch or dinner comes from the time the batch was added; waste follows the batch it came from.
+  const mealStats = (['lunch', 'dinner'] as const).map((meal) => {
+    const made = production.filter((row) => mealOf(row.created_at) === meal).reduce((sum, row) => sum + Number(row.quantity_produced), 0);
+    const wasted = waste.filter((row) => row.production_batches?.created_at && row.production_batches.production_date >= rangeStart && mealOf(row.production_batches.created_at) === meal).reduce((sum, row) => sum + Number(row.quantity), 0);
+    return { meal, made, wasted, rate: made > 0 ? Math.round(wasted / made * 100) : null };
+  });
   const isToday = range === 'today';
   const detailTitles: Record<DashboardDetail, { eyebrow: string; title: string }> = {
     production: { eyebrow: isToday ? 'MADE TODAY' : 'SELECTED PERIOD', title: 'Production batches' },
@@ -152,6 +159,7 @@ export function DashboardPage() {
         <MetricCard icon={ClipboardList} label="Waste rate" value={busy ? '—' : wasteRate} foot={`${t(producedTotal ? (isToday ? 'Waste of today’s food ÷ today’s production' : 'Waste of this period’s food ÷ production') : 'Unavailable without production')} · ${t('tap for details')}`} tone="lilac" onClick={() => setDetailView('waste')} />
         {canViewExpenses && <MetricCard icon={ReceiptText} label={isToday ? 'Expenses today' : 'Expenses in selected period'} value={busy ? '—' : formatBaht(expenseTotal)} foot={`${expenses.length} ${t(expenses.length === 1 ? 'purchase' : 'purchases')} · ${t('tap for details')}`} tone="blue" money onClick={() => setDetailView('expenses')} />}
       </div>
+      {!busy && producedTotal > 0 && <div className="meal-split" role="group" aria-label={t('Lunch and dinner')}>{mealStats.map((row) => <div className="meal-split-item" key={row.meal}><strong>{t(row.meal === 'lunch' ? 'Lunch' : 'Dinner')}</strong><span>{formatQuantity(row.made)} {t('made')} · {formatQuantity(row.wasted)} {t('wasted')}{row.rate === null ? '' : ` · ${row.rate}%`}</span></div>)}<small className="field-help">{t('Lunch is food added before 15:00, dinner after.')}</small></div>}
     </section>
 
     <dialog ref={detailsDialog} className="dashboard-details-dialog" aria-labelledby="dashboard-dialog-title" onClose={() => { if (!detailsDialog.current?.open) setDetailView(null); }} onClick={(event) => { if (event.target === event.currentTarget) detailsDialog.current?.close(); }}>
