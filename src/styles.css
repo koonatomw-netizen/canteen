@@ -2142,3 +2142,8 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 .closing-quick small { color: #5f6c64; font-size: 12px; }
 .batch-dialog-waste { justify-content: center; min-height: 44px; }
 .expired-confirm-text { font-size: 14px; font-weight: 600; color: #3d5246; }
+
+/* Undo toast */
+.undo-toast { position: fixed; z-index: 60; left: 50%; bottom: 84px; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px); padding: 10px 12px 10px 16px; transform: translateX(-50%); border-radius: 12px; background: #263a32; color: #fff; font-size: 14px; box-shadow: 0 12px 32px rgb(10 25 18 / 30%); }
+.undo-toast-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 35%); border-radius: 9px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.undo-toast-button:hover { background: rgb(255 255 255 / 12%); }

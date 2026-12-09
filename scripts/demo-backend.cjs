@@ -114,7 +114,7 @@ http.createServer(async (req, res) => {
         batches.unshift({ id: require('crypto').randomUUID(), menu_id: menu.id, production_date: input.production_date, created_at: new Date().toISOString(), menu_name_snapshot: menu.name, meat_option_id: meat.id, meat_options: { name: meat.name }, quantity_produced: Number(input.quantity_produced), expiry_date: input.expiry_date, notes: input.notes || null, deleted_at: null, stock_movements: [{ business_date: input.production_date, quantity_delta: Number(input.quantity_produced) }] });
         log('created', 'production_batches', batches[0].id, 'Created Production batch ' + batches[0].id.slice(0, 8), null, rowOf(batches[0]));
       }
-      return send(res, 201, []);
+      return send(res, 201, menu && meat ? [{ id: batches[0].id }] : []);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, req.method === 'POST' ? 201 : 204, req.method === 'POST' ? [] : undefined); // writes are accepted but not stored
     let rows;
