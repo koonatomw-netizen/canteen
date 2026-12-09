@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { Trash2, X } from 'lucide-react';
 import { MenuPicker, SegmentedChoice } from '../../components/MenuPicker';
 import { formatDate, formatFoodVariant, formatQuantity } from '../../lib/format';
@@ -13,6 +14,8 @@ interface BatchDialogProps {
   meatOptions: Option[];
   canChange: boolean;
   canRemove: boolean;
+  /** Offer a shortcut to the Waste page with this batch already chosen. */
+  canWaste: boolean;
   /** Admins must give a reason; Front removes a mistaken entry from today without one. */
   needsReason: boolean;
   saving: boolean;
@@ -23,7 +26,7 @@ interface BatchDialogProps {
 }
 
 /** One batch: change its menu, meat or number of boxes, or remove it. */
-export function BatchDialog({ batch, menus, meatOptions, canChange, canRemove, needsReason, saving, error, onSave, onRemove, onClose }: BatchDialogProps) {
+export function BatchDialog({ batch, menus, meatOptions, canChange, canRemove, canWaste, needsReason, saving, error, onSave, onRemove, onClose }: BatchDialogProps) {
   const { t } = useI18n();
   const [menuId, setMenuId] = useState(batch.menu_id ?? '');
   const [meatId, setMeatId] = useState(batch.meat_option_id ?? '');
@@ -64,6 +67,7 @@ export function BatchDialog({ batch, menus, meatOptions, canChange, canRemove, n
         </div>
         <label>{t('Boxes prepared')}<input required type="number" min="1" step="1" inputMode="numeric" value={quantity} disabled={!canChange || saving} onChange={(event) => setQuantity(event.target.value)} /></label>
         <p className="field-help">{t('Changes work only while nothing has been sold, wasted or counted from this batch and its day is still open.')}</p>
+        {canWaste && <Link className="button button-quiet batch-dialog-waste" to={`/waste?batch=${batch.id}`}>{t('Record waste from this batch')}</Link>}
         <div className="batch-dialog-actions">
           {canRemove && <button type="button" className="button button-danger-quiet" disabled={saving} onClick={() => setRemoving(true)}><Trash2 size={16} />{t('Remove this batch')}</button>}
           <button className="button button-primary" disabled={!canChange || saving || !changed || !validAmount || !menuId || !meatId}>{saving ? t('Saving…') : t('Save changes')}</button>

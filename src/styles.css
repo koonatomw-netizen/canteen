@@ -2127,3 +2127,18 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 
 .batch-row-open { cursor: pointer; }
 .batch-row-open:hover td { background: #f6faf6; }
+
+/* Closing checklist and quick fill */
+.closing-checklist { display: grid; gap: 8px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid #dfe8df; border-radius: 12px; background: #fafcf9; }
+.closing-checklist > strong { font-size: 14px; color: #2d4a38; }
+.closing-checklist ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.closing-checklist li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #3d5246; }
+.closing-checklist li.done { color: #5f6f65; }
+.closing-checklist li.done .closing-check-mark { color: #2f7a4f; }
+.closing-checklist li.todo .closing-check-mark { color: #b08a2e; }
+.closing-checklist li a { margin-left: auto; font-weight: 700; color: #2f6b47; }
+.closing-quick { display: grid; gap: 6px; margin-bottom: 12px; }
+.closing-quick .button { justify-self: start; min-height: 44px; }
+.closing-quick small { color: #5f6c64; font-size: 12px; }
+.batch-dialog-waste { justify-content: center; min-height: 44px; }
+.expired-confirm-text { font-size: 14px; font-weight: 600; color: #3d5246; }
