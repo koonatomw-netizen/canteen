@@ -1,0 +1,13 @@
+flowchart LR
+    USER["ผู้ใช้ตามบทบาท<br/>เบราว์เซอร์"] -->|เปิดเว็บ| VERCEL["Vercel<br/>ส่งไฟล์เว็บ"]
+    VERCEL -->|โหลดแอป| APP["React / TypeScript<br/>ทำงานในเบราว์เซอร์"]
+    subgraph SB["Supabase"]
+        direction TB
+        AUTH["Auth<br/>ยืนยันตัวตน"]
+        DB["Postgres<br/>ข้อมูล กฎธุรกิจ และสิทธิ์"]
+        STORE["Storage ส่วนตัว<br/>รูปใบเสร็จและของเสีย"]
+    end
+    APP <-->|เซสชันเข้าใช้งาน| AUTH
+    APP <-->|อ่านข้อมูล / เรียกฟังก์ชัน| DB
+    APP <-->|แนบหรือเปิดรูปตามสิทธิ์| STORE
+

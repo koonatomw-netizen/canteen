@@ -1,0 +1,15 @@
+erDiagram
+    direction LR
+    AUTH_USERS ||--o| APP_MEMBERS : "บัญชีพนักงาน"
+    MENU_ITEMS ||--o{ PRODUCTION_BATCHES : "เมนูของล็อต"
+    MEAT_OPTIONS o|--o{ PRODUCTION_BATCHES : "ตัวเลือกเนื้อ"
+    PRODUCTION_BATCHES ||--o{ STOCK_MOVEMENTS : "รายการเข้าออก"
+    PRODUCTION_BATCHES ||--o{ WASTE_RECORDS : "รายการทิ้ง"
+    PRODUCTION_BATCHES ||--o{ POST_CLOSE_STOCK_OUTS : "เบิกหลังปิด"
+    PRODUCTION_BATCHES ||--o{ CLOSING_BATCH_COUNTS : "ผลนับต่อล็อต"
+    DAILY_CLOSINGS ||--o{ CLOSING_BATCH_COUNTS : "ผลนับในรุ่นนั้น"
+    STORES ||--o{ EXPENSES : "ร้านค้า"
+    EXPENSE_CATEGORIES ||--o{ EXPENSES : "หมวดค่าใช้จ่าย"
+    EXPENSES ||--o{ EXPENSE_RECEIPT_PHOTOS : "รูปใบเสร็จ"
+    WASTE_RECORDS ||--o{ WASTE_RECORD_PHOTOS : "รูปของเสีย"
+

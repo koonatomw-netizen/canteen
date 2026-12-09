@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Pencil, Plus, Search, X } from 'lucide-react';
 import { filterMenus } from '../lib/menuSearch';
 import { useI18n } from '../lib/i18n';
 
@@ -13,6 +13,8 @@ interface MenuPickerProps {
   disabled?: boolean;
   /** Offered when nothing matches the search. */
   onAdd?: () => void;
+  /** When given, each row gets a small pencil to fix the name of that item. */
+  onRename?: (id: string) => void;
   labelledBy?: string;
 }
 
@@ -20,7 +22,7 @@ interface MenuPickerProps {
  * Choose one item from a long list. A field opens a search dialog: a centred panel on
  * large screens, a full-screen sheet on tablets and phones. Type to filter, or scroll A-Z.
  */
-export function MenuPicker({ items, value, onChange, disabled, onAdd, labelledBy }: MenuPickerProps) {
+export function MenuPicker({ items, value, onChange, disabled, onAdd, onRename, labelledBy }: MenuPickerProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -85,7 +87,7 @@ export function MenuPicker({ items, value, onChange, disabled, onAdd, labelledBy
               return <div key={item.id} role="presentation">
                 {heading && <div className="picker-letter" aria-hidden="true">{heading}</div>}
                 <div id={`${listId}-${index}`} role="option" aria-selected={item.id === value} className={`picker-option${index === active ? ' active' : ''}`} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(item.id)} onMouseMove={() => { if (index !== active) setActive(index); }}>
-                  <span>{item.name}</span>{item.id === value && <Check size={18} aria-hidden="true" />}
+                  <span>{item.name}</span>{item.id === value && <Check size={18} aria-hidden="true" />}{onRename && <button type="button" className="picker-rename" aria-label={`${t('Rename menu')}: ${item.name}`} onMouseDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); close(false); onRename(item.id); }}><Pencil size={15} aria-hidden="true" /></button>}
                 </div>
               </div>;
             })}

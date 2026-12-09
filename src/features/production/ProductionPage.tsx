@@ -22,6 +22,7 @@ import { useI18n } from '../../lib/i18n';
 import { MenuItemsPage } from '../menus/MenuItemsPage';
 import { DuplicateProductionDialog } from './DuplicateProductionDialog';
 import { BatchDialog } from './BatchDialog';
+import { RenameMenuDialog } from './RenameMenuDialog';
 import { UndoToast } from '../../components/UndoToast';
 
 interface MenuItem { id: string; name: string; default_shelf_life_days: number; }
@@ -81,6 +82,8 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
   const [showMenuDialog, setShowMenuDialog] = useState(false);
   const [editBatchId, setEditBatchId] = useState<string | null>(null);
   const [batchDialogError, setBatchDialogError] = useState('');
+  const [renameMenuId, setRenameMenuId] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState('');
   const [undoable, setUndoable] = useState<{ id: string; label: string } | null>(null);
   const [duplicatePrompt, setDuplicatePrompt] = useState<PendingDuplicateBatch | null>(null);
   const [selectingBatches, setSelectingBatches] = useState(false);
@@ -228,6 +231,17 @@ const TODAY_MENU_LIMIT = 10;
     else { setSuccess(t('Batch removed.')); await load(); }
   }
 
+  async function renameMenu(menuToRename: MenuItem, name: string) {
+    if (!canEdit || saving) return;
+    setRenameError(''); setSaving(true);
+    try {
+      const { error: renameFailure } = await requireSupabase().rpc('rename_menu_item', { p_menu_id: menuToRename.id, p_name: name });
+      if (renameFailure) setRenameError(t(renameFailure.message));
+      else { setRenameMenuId(null); setSuccess(t('Menu renamed.')); await load(); }
+    } catch { setRenameError(t('Could not rename the menu. Check the connection and try again.')); }
+    finally { setSaving(false); }
+  }
+
   function openBatch(batch: Batch) {
     setError(''); setSuccess(''); setBatchDialogError('');
     setEditBatchId(batch.id);
@@ -331,6 +345,7 @@ const TODAY_MENU_LIMIT = 10;
     {!embedded && <WorkPageHeading title="Production" note={canEdit ? undefined : isReadOnlyDemo(member?.role) ? 'View-only demo: changes are disabled.' : 'Review production batches. This account cannot change records.'} />}
     {error && <Notice>{error}</Notice>}{success && <Notice tone="success">{success}</Notice>}
     {undoable && <UndoToast key={`undo-${undoable.id}`} message={`${t('Recorded')}: ${undoable.label}`} onUndo={() => void undoLastBatch()} onExpire={() => setUndoable(null)} />}
+    {renameMenuId && (() => { const target = menus.find((menu) => menu.id === renameMenuId); return target ? <RenameMenuDialog key={`rename-${target.id}`} menu={target} menus={menus} saving={saving} error={renameError} onSave={(name) => void renameMenu(target, name)} onClose={() => setRenameMenuId(null)} /> : null; })()}
     {editBatchId && (() => { const open = batches.find((row) => row.id === editBatchId); return open ? <BatchDialog key={`batch-${open.id}`} batch={open} menus={menus} meatOptions={meatOptions} canChange={canEdit && (isAdmin || open.production_date === today)} canRemove={canArchiveBatch && (isAdmin || open.production_date === today)} canWaste={canEdit} needsReason={!isAdmin ? false : true} saving={saving} error={batchDialogError} onSave={(change) => void saveBatchCorrection(open, change)} onRemove={(reason) => void archiveBatch(open, reason)} onClose={() => setEditBatchId(null)} /> : null; })()}
     <DuplicateProductionDialog open={Boolean(duplicatePrompt)} foodName={duplicatePrompt?.foodName ?? ''} productionDate={duplicatePrompt?.productionDate ?? ''} saving={saving} onConfirm={() => void confirmDuplicateBatch()} onDismiss={() => { if (!saving) setDuplicatePrompt(null); }} />
     <div className="workflow-grid production-grid">
@@ -338,7 +353,7 @@ const TODAY_MENU_LIMIT = 10;
         {menus.length === 0 && !busy ? <EmptyState title="Add a menu first" detail="Create a menu here, then record production." /> : meatOptions.length === 0 && !busy ? <EmptyState title="Add a meat option first" detail="Add a shared option such as beef, chicken, pork, or vegan in Manage." /> : <form className="data-form" onSubmit={addBatch}>
           <div className="production-choice">
             <div className="field-group"><span className="field-label" id="production-menu-label">{t('Menu')}</span>
-              <MenuPicker items={menus} value={menuId} disabled={!canEdit} labelledBy="production-menu-label" onAdd={() => setShowMenuDialog(true)} onChange={(next) => { setMenuId(next); rememberSelection(next, meatOptionId); }} />
+              <MenuPicker items={menus} value={menuId} disabled={!canEdit} labelledBy="production-menu-label" onAdd={() => setShowMenuDialog(true)} onRename={canEdit ? (id) => { setRenameError(''); setRenameMenuId(id); } : undefined} onChange={(next) => { setMenuId(next); rememberSelection(next, meatOptionId); }} />
               {canEdit && recentMenus.length > 0 && <div className="recent-menus" role="group" aria-label={t('Made in the last 7 days')}><span className="recent-menus-label">{t('Usually made at this meal')}</span><div className="recent-menus-list">{recentMenus.map((menu) => <button key={menu.id} type="button" className="recent-menu-chip" aria-pressed={menu.id === menuId} onClick={() => { setMenuId(menu.id); rememberSelection(menu.id, meatOptionId); }}>{menu.name}</button>)}</div></div>}
             </div>
             <div className="field-group"><span className="field-label" id="production-meat-label">{t('Meat option')}</span>
