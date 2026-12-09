@@ -172,6 +172,8 @@ function CanteenReportsContent() {
   const [stock, setStock] = useState<Stock[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
   const [closings, setClosings] = useState<DailyClosing[]>([]);
+  // Estimated cost per box by menu name, so waste can be shown in baht (finance roles only; menus without a cost count as zero).
+  const [menuCosts, setMenuCosts] = useState<Map<string, number>>(new Map());
   const [previous, setPrevious] = useState<ReportRows>({ production: [], waste: [], closings: [], expenses: [] });
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -189,6 +191,13 @@ function CanteenReportsContent() {
     setStart(range.start);
     setEnd(range.end);
   }, [today, preset]);
+
+  useEffect(() => {
+    if (!canViewExpenses) { setMenuCosts(new Map()); return; }
+    void requireSupabase().from('menu_items').select('name, estimated_cost_per_box').then(({ data }) => {
+      setMenuCosts(new Map((data ?? []).filter((row) => row.estimated_cost_per_box != null).map((row) => [row.name as string, Number(row.estimated_cost_per_box)])));
+    });
+  }, [canViewExpenses]);
 
   useEffect(() => {
     let alive = true;
@@ -417,6 +426,7 @@ function CanteenReportsContent() {
   const foodWasteTotal = sumQuantity(waste.filter((row) => matchesSelectedFood(wasteLabel(row))));
   const previousFoodWasteTotal = sumQuantity(previous.waste.filter((row) => matchesSelectedFood(wasteLabel(row))));
   const foodWasteRate = wasteRatePercent(foodWasteTotal, totalProduced);
+  const wasteCost = waste.filter((row) => matchesSelectedFood(wasteLabel(row))).reduce((sum, row) => sum + Number(row.quantity) * (menuCosts.get(row.production_batches?.menu_name_snapshot ?? '') ?? 0), 0);
   const previousFoodWasteRate = wasteRatePercent(previousFoodWasteTotal, previousProduced);
   const rateDifference = foodWasteRate === null || previousFoodWasteRate === null ? null : foodWasteRate - previousFoodWasteRate;
   const wasteRateChange = rateDifference === null ? '' : ` · ${rateDifference > 0 ? '+' : rateDifference < 0 ? '−' : ''}${Math.round(Math.abs(rateDifference))} ${t('percentage points')}`;
@@ -424,6 +434,7 @@ function CanteenReportsContent() {
     { label: 'PRODUCED', icon: UtensilsCrossed, tone: 'report-metric-green', display: formatQuantity(totalProduced), unit: 'boxes', currency: false, change: changeText(totalProduced, previousProduced, formatQuantity) },
     { label: 'SOLD', icon: CalendarRange, tone: 'report-metric-lilac', display: formatQuantity(totalSold), unit: 'boxes', currency: false, change: `${closedDayCount(filteredClosings)} ${t('days closed in this range')} · ${changeText(totalSold, previousSold, formatQuantity)}` },
     { label: 'WASTE', icon: Trash2, tone: 'report-metric-peach', display: `${formatQuantity(foodWasteTotal)}${foodWasteRate === null ? '' : ` · ${Math.round(foodWasteRate)}%`}`, unit: 'boxes', currency: false, change: `${changeText(foodWasteTotal, previousFoodWasteTotal, formatQuantity)}${wasteRateChange}` },
+    ...(canViewExpenses && menuCosts.size > 0 ? [{ label: 'WASTE COST', icon: Trash2, tone: 'report-metric-peach', display: formatBaht(wasteCost), unit: '', currency: true, change: t('Estimated: boxes wasted × each menu’s cost per box') }] : []),
     ...(canViewExpenses ? [{ label: 'EXPENSES', icon: ReceiptText, tone: 'report-metric-blue', display: formatBaht(totalExpenses), unit: '', currency: true, change: changeText(totalExpenses, previousExpensesTotal, formatBaht) }] : []),
   ];
   const history: ReportHistory = {

@@ -145,6 +145,7 @@ export function DashboardPage() {
   return <>
     <PageTitle eyebrow="THE DAY AT A GLANCE" title="Dashboard" detail={canViewExpenses ? 'Daily food, waste, stock and spending, with the records behind every number.' : 'Daily food, waste and stock, with the records behind every number.'} />
     {error && <Notice>{error}</Notice>}
+    {!busy && producedTotal >= 10 && periodWasteTotal / producedTotal >= 0.2 && <Notice tone="info">{`Waste is ${Math.round(periodWasteTotal / producedTotal * 100)}% of what was made in this period. Check the suggested quantities on the Production page.`}</Notice>}
     <section className="dashboard-summary" aria-labelledby="dashboard-summary-title">
       <div className="section-heading dashboard-section-heading"><div><span className="eyebrow">{t('SELECTED PERIOD')}</span><h2 id="dashboard-summary-title">{selectedRangeText}</h2></div><span className="soft-chip"><span className="live-dot" /> {t('TAP A CARD FOR DETAILS')}</span></div>
       <div className="dashboard-range-switch" role="group" aria-label={t('Select dashboard period')}>

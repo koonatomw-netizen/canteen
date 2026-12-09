@@ -2,7 +2,8 @@ import { addCalendarDays } from './dates';
 
 export interface ClosingRecord { business_date: string; version: number; status: string; }
 
-export const UNCLOSED_LOOKBACK_DAYS = 14;
+// The database blocks closing a day while any earlier day with production is still open, so look back far enough to name the blocker.
+export const UNCLOSED_LOOKBACK_DAYS = 60;
 export const DEFAULT_CLOSING_TIME = '19:00';
 
 /** Dates whose latest closing version is "closed" (a reopened day counts as open again). */

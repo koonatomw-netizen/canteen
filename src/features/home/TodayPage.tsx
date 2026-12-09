@@ -34,6 +34,7 @@ export function TodayPage() {
   const [waste, setWaste] = useState<WasteRow[]>([]);
   const [closing, setClosing] = useState<ClosingRow | null>(null);
   const [urgentStock, setUrgentStock] = useState(0);
+  const [expiredStock, setExpiredStock] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const isKitchen = member?.role === 'kitchen';
@@ -63,6 +64,7 @@ export function TodayPage() {
       setWaste((wasteResult.data ?? []) as WasteRow[]);
       setClosing((closingResult.data as ClosingRow | null) ?? null);
       setUrgentStock(stockRows.filter((row) => ['today', 'expired'].includes(getExpiryStatus(row.expiry_date, today))).reduce((sum, row) => sum + Number(row.quantity_remaining), 0));
+      setExpiredStock(stockRows.filter((row) => getExpiryStatus(row.expiry_date, today) === 'expired').reduce((sum, row) => sum + Number(row.quantity_remaining), 0));
       setBusy(false);
     }
     void load();
@@ -96,6 +98,7 @@ export function TodayPage() {
       <section className="panel front-work-summary"><div className="front-work-summary-heading"><span className="today-summary-mark"><CalendarCheck size={19} /></span><div><span className="eyebrow">{t('TODAY’S CHECK-IN')}</span><strong>{busy ? t('Loading…') : t(closing?.status === 'closed' ? 'Closing complete' : 'Closing not completed')}</strong></div><span className={`front-closing-state${closing?.status === 'closed' ? ' complete' : ''}`}>{busy ? '—' : closing?.status === 'closed' ? t('CLOSED') : t('OPEN')}</span></div>
         <div className="front-work-summary-stats"><span><small>{t('Production batches')}</small><strong>{busy ? '—' : production.length}</strong></span><span><small>{t('Waste today')}</small><strong>{busy ? '—' : `${formatQuantity(waste.reduce((sum, row) => sum + Number(row.quantity), 0))} ${t('boxes')}`}</strong></span><span><small>{t('Needs attention')}</small><strong>{busy ? '—' : `${formatQuantity(urgentStock)} ${t('boxes')}`}</strong></span></div>
       </section>
+      {!busy && expiredStock > 0 && <section className="order-warning" role="status"><div><strong>{expiredStock} {t('boxes')} {t('past best-before')}</strong><p>{t('Record expired food as waste so reports and closing stay accurate.')}</p><div className="order-warning-actions"><Link className="button button-primary" to="/waste">{t('Record as waste')}</Link></div></div></section>}
       <div className="front-work-tabs" role="tablist" aria-label={t('Today’s work')}>
         <button type="button" role="tab" aria-selected={activeTab === 'production'} className={activeTab === 'production' ? 'active' : ''} onClick={() => selectTab('production')}><UtensilsCrossed size={17} /><span>{t('Production')}</span><small>{busy ? '—' : production.length}</small></button>
         <button type="button" role="tab" aria-selected={activeTab === 'stock'} className={activeTab === 'stock' ? 'active' : ''} onClick={() => selectTab('stock')}><PackageOpen size={17} /><span>{t('Stock & waste')}</span><small>{busy ? '—' : formatQuantity(urgentStock)}</small></button>
