@@ -88,7 +88,7 @@ export function TodayPage() {
   }
 
   return <>
-    <PageTitle eyebrow={isKitchen ? 'KITCHEN SHIFT' : 'FRONT SHIFT'} title={t('Today’s work')} detail={t('Your shift at a glance')} />
+    <PageTitle title={t('Today’s work')} detail={t('Your shift at a glance')} />
     {error && <Notice>{error}</Notice>}
     {isKitchen ? <div className="today-home-grid kitchen-today-grid">
       <section className="panel today-summary-panel"><div className="today-summary-mark"><ReceiptText size={20} /></div><span className="eyebrow">{t('KITCHEN SHIFT')}</span><h2>{t('Record a purchase')}</h2><p>{t('Add expenses here. Saved expense details are only visible to managers and Website Admin.')}</p>
@@ -100,7 +100,7 @@ export function TodayPage() {
       </section>
       {!busy && expiredStock > 0 && <section className="order-warning" role="status"><div><strong>{expiredStock} {t('boxes')} {t('past best-before')}</strong><p>{t('Record expired food as waste so reports and closing stay accurate.')}</p><div className="order-warning-actions"><Link className="button button-primary" to="/waste">{t('Record as waste')}</Link></div></div></section>}
       <div className="front-work-tabs" role="tablist" aria-label={t('Today’s work')}>
-        <button type="button" role="tab" aria-selected={activeTab === 'production'} className={activeTab === 'production' ? 'active' : ''} onClick={() => selectTab('production')}><UtensilsCrossed size={17} /><span>{t('Production')}</span><small>{busy ? '—' : production.length}</small></button>
+        <button type="button" role="tab" aria-selected={activeTab === 'production'} className={activeTab === 'production' ? 'active' : ''} onClick={() => selectTab('production')}><UtensilsCrossed size={17} /><span>{t('Production')}</span></button>
         <button type="button" role="tab" aria-selected={activeTab === 'stock'} className={activeTab === 'stock' ? 'active' : ''} onClick={() => selectTab('stock')}><PackageOpen size={17} /><span>{t('Stock & waste')}</span><small>{busy ? '—' : formatQuantity(urgentStock)}</small></button>
         <button type="button" role="tab" aria-selected={activeTab === 'closing'} className={activeTab === 'closing' ? 'active' : ''} onClick={() => selectTab('closing')}><CalendarCheck size={17} /><span>{t('Daily closing')}</span><small>{closing?.status === 'closed' ? '✓' : '→'}</small></button>
       </div>
