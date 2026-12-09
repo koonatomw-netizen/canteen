@@ -28,4 +28,18 @@ describe('recentMenuIds', () => {
     const rows = ['a', 'b', 'c', 'd'].map((id) => row(id, '2026-12-10'));
     expect(recentMenuIds(rows, today, 7, 2)).toEqual(['a', 'b']);
   });
+
+  it('puts menus made at the current meal first', () => {
+    const at = (menu_id: string, production_date: string, utcHour: number) => ({ menu_id, production_date, created_at: `${production_date}T${String(utcHour).padStart(2, '0')}:00:00Z` });
+    // 03:00Z = 10:00 Bangkok (lunch); 12:00Z = 19:00 Bangkok (dinner)
+    const rows = [at('lunchy', '2026-12-09', 3), at('lunchy', '2026-12-08', 3), at('dinnery', '2026-12-09', 12), at('dinnery', '2026-12-08', 12), at('dinnery', '2026-12-07', 12)];
+    expect(recentMenuIds(rows, today, 7, 5, 'lunch')).toEqual(['lunchy', 'dinnery']);
+    expect(recentMenuIds(rows, today, 7, 5, 'dinner')).toEqual(['dinnery', 'lunchy']);
+    expect(recentMenuIds(rows, today)).toEqual(['dinnery', 'lunchy']);
+  });
+
+  it('shows at most five', () => {
+    const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => row(id, '2026-12-09'));
+    expect(recentMenuIds(rows, today)).toHaveLength(5);
+  });
 });

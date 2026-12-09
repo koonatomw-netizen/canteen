@@ -7,7 +7,7 @@ import { formatDate, formatFoodVariant, formatQuantity } from '../../lib/format'
 import { requireSupabase } from '../../lib/supabase';
 import { readAll } from '../../lib/pagination';
 import { MenuPicker, SegmentedChoice } from '../../components/MenuPicker';
-import { RECENT_MENU_DAYS, recentMenuIds } from '../../lib/recentMenus';
+import { RECENT_MENU_DAYS, RECENT_MENU_LIMIT, recentMenuIds } from '../../lib/recentMenus';
 import { summarizeToday, type TodayBatchRow } from '../../lib/todaySummary';
 import { lastQuantityFor } from '../../lib/lastQuantity';
 import { mealOf } from '../../lib/meal';
@@ -116,7 +116,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
     setMenus(availableMenus);
     setMeatOptions(availableMeats);
     setBatches((batchResult.data ?? []) as unknown as Batch[]);
-    setRecentMenuIdList(recentResult.error ? [] : recentMenuIds(recentResult.data, today));
+    setRecentMenuIdList(recentResult.error ? [] : recentMenuIds(recentResult.data, today, RECENT_MENU_DAYS, RECENT_MENU_LIMIT, mealOf(new Date().toISOString())));
     setWeekBatches(recentResult.error ? [] : (recentResult.data as unknown as TodayBatchRow[]));
     setMenuId((current) => availableMenus.some((menu) => menu.id === current) ? current : availableMenus.find((menu) => menu.id === preference?.menuId)?.id || (availableMenus.length === 1 ? availableMenus[0]!.id : ''));
     setMeatOptionId((current) => availableMeats.some((meat) => meat.id === current) ? current : availableMeats.find((meat) => meat.id === preference?.meatOptionId)?.id || (availableMeats.length === 1 ? availableMeats[0]!.id : ''));
