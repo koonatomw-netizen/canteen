@@ -585,6 +585,7 @@ const thai: Record<string, string> = {
   "Only options with stock are shown.": "แสดงเฉพาะตัวเลือกที่มีสต็อก",
   "Available:": "คงเหลือ:",
   "No meat": "ไม่มีเนื้อ",
+  "box": "กล่อง",
   "A menu with this name already exists": "มีเมนูชื่อนี้อยู่แล้ว",
   "Use this menu": "ใช้เมนูนี้",
   "Rename menu": "เปลี่ยนชื่อเมนู",

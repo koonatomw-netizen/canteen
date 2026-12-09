@@ -6,6 +6,7 @@ import { DraftStatus } from '../../components/DraftStatus';
 import { advanceIfStillCurrentDate, formatBusinessDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
 import { RecordExpiredButton } from '../waste/RecordExpiredButton';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CLOSING_CHANGED_EVENT } from '../../lib/unclosedDays';
 import { formatFoodVariant, formatQuantity } from '../../lib/format';
@@ -213,6 +214,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
     return Array.from(groups.values());
   }, [results]);
   const selectedMenu = menuGroups.find((menu) => menu.key === selectedMenuKey) ?? null;
+  const closingModalRef = useDialogFocus<HTMLElement>(Boolean(selectedMenu) && showWriteControls && !busy);
   useEffect(() => {
     if (!selectedMenuKey) return;
     const previousOverflow = document.body.style.overflow;
@@ -336,7 +338,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       </aside>
     </div>}
     {showWriteControls && !busy && selectedMenu && <div className="closing-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedMenuKey(null); }}>
-      <section className="closing-modal" role="dialog" aria-modal="true" aria-labelledby="closing-modal-title">
+      <section ref={closingModalRef} tabIndex={-1} className="closing-modal" role="dialog" aria-modal="true" aria-labelledby="closing-modal-title">
         <header className="closing-modal-head"><div><span className="eyebrow">{t('MENU STOCK')}</span><h2 id="closing-modal-title">{selectedMenu.name}</h2><p>{t('Count all boxes of each option together.')}</p></div><button type="button" className="icon-button" aria-label={t('Close count window')} onClick={() => setSelectedMenuKey(null)}><X size={18} /></button></header>
         <div className="closing-count-head"><span>{t('MEAT OPTION')}</span><span>{t('AVAILABLE')}</span><span>{t('LEFT AT CLOSE')}</span><span>{t('SOLD')}</span></div>
         <div className="closing-modal-list">{selectedMenu.variants.map((variant) => {

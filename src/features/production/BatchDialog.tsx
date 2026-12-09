@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import { Link } from 'react-router-dom';
 import { Trash2, X } from 'lucide-react';
 import { MenuPicker, SegmentedChoice } from '../../components/MenuPicker';
@@ -28,6 +29,7 @@ interface BatchDialogProps {
 /** One batch: change its menu, meat or number of boxes, or remove it. */
 export function BatchDialog({ batch, menus, meatOptions, canChange, canRemove, canWaste, needsReason, saving, error, onSave, onRemove, onClose }: BatchDialogProps) {
   const { t } = useI18n();
+  const panelRef = useDialogFocus<HTMLElement>();
   const [menuId, setMenuId] = useState(batch.menu_id ?? '');
   const [meatId, setMeatId] = useState(batch.meat_option_id ?? '');
   const [quantity, setQuantity] = useState(String(batch.quantity_produced));
@@ -53,7 +55,7 @@ export function BatchDialog({ batch, menus, meatOptions, canChange, canRemove, c
   }
 
   return <div className="menu-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}>
-    <section className="menu-create-dialog batch-dialog" role="dialog" aria-modal="true" aria-labelledby="batch-dialog-title">
+    <section ref={panelRef} tabIndex={-1} className="menu-create-dialog batch-dialog" role="dialog" aria-modal="true" aria-labelledby="batch-dialog-title">
       <header className="menu-create-dialog-head">
         <div><h2 id="batch-dialog-title">{formatFoodVariant(batch.menu_name_snapshot, batch.meat_options?.name)}</h2><p>{formatDate(batch.production_date)} · {formatQuantity(batch.quantity_produced)} {t('boxes')}</p></div>
         <button type="button" className="icon-button" aria-label={t('Close')} onClick={onClose} disabled={saving}><X size={18} /></button>

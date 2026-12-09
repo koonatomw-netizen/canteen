@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Pencil, Plus, Search, X } from 'lucide-react';
 import { filterMenus } from '../lib/menuSearch';
 import { useI18n } from '../lib/i18n';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 export interface PickerItem { id: string; name: string; }
 
@@ -27,6 +28,7 @@ export function MenuPicker({ items, value, onChange, disabled, onAdd, onRename, 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  const sheetRef = useDialogFocus<HTMLElement>(open);
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -72,7 +74,7 @@ export function MenuPicker({ items, value, onChange, disabled, onAdd, onRename, 
     </button>
     {open && createPortal(
       <div className="picker-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-        <section className="picker-sheet" role="dialog" aria-modal="true" aria-label={t('Choose a menu')}>
+        <section ref={sheetRef} tabIndex={-1} className="picker-sheet" role="dialog" aria-modal="true" aria-label={t('Choose a menu')}>
           <header className="picker-search">
             <Search size={18} aria-hidden="true" />
             <input ref={input} type="search" role="combobox" aria-expanded="true" aria-controls={listId} aria-activedescendant={results[active] ? `${listId}-${active}` : undefined} aria-label={t('Search menus…')} placeholder={t('Search menus…')} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onInputKeyDown} />

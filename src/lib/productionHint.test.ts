@@ -4,8 +4,13 @@ import { productionHint } from './productionHint';
 const made = (date: string, quantity: number) => ({ menuId: 'm', meatId: 'b', date, quantity });
 
 describe('productionHint', () => {
+  it('shows nothing without any closed-day sales for the food', () => {
+    expect(productionHint({ production: [made('2026-12-01', 10), made('2026-12-02', 10)], sold: [], waste: [] }, 'm', 'b')).toBeNull();
+    expect(productionHint({ production: [made('2026-12-01', 10), made('2026-12-02', 10)], sold: [{ menuId: 'x', meatId: 'b', quantity: 5 }], waste: [] }, 'm', 'b')).toBeNull();
+  });
+
   it('needs the food to have been made at least twice', () => {
-    expect(productionHint({ production: [made('2026-12-01', 10)], sold: [], waste: [] }, 'm', 'b')).toBeNull();
+    expect(productionHint({ production: [made('2026-12-01', 10)], sold: [{ menuId: 'm', meatId: 'b', quantity: 5 }], waste: [] }, 'm', 'b')).toBeNull();
     expect(productionHint({ production: [], sold: [], waste: [] }, 'm', 'b')).toBeNull();
   });
 
@@ -30,7 +35,7 @@ describe('productionHint', () => {
   });
 
   it('never suggests zero boxes', () => {
-    const hint = productionHint({ production: [made('2026-12-01', 4), made('2026-12-02', 4)], sold: [], waste: [] }, 'm', 'b');
+    const hint = productionHint({ production: [made('2026-12-01', 4), made('2026-12-02', 4)], sold: [{ menuId: 'm', meatId: 'b', quantity: 0 }], waste: [] }, 'm', 'b');
     expect(hint?.suggested).toBe(1);
   });
 });

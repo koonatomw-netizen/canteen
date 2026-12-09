@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import { findDuplicateMenu, type NamedMenu } from '../../lib/menuName';
 import { useI18n } from '../../lib/i18n';
 
@@ -15,6 +16,7 @@ interface RenameMenuDialogProps {
 /** Fix the spelling of a menu name. Old batches of the menu show the new name too. */
 export function RenameMenuDialog({ menu, menus, saving, error, onSave, onClose }: RenameMenuDialogProps) {
   const { t } = useI18n();
+  const panelRef = useDialogFocus<HTMLElement>();
   const [name, setName] = useState(menu.name);
   const trimmed = name.trim();
   const duplicate = findDuplicateMenu(menus, trimmed, menu.id);
@@ -35,7 +37,7 @@ export function RenameMenuDialog({ menu, menus, saving, error, onSave, onClose }
   }
 
   return <div className="menu-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}>
-    <section className="menu-create-dialog" role="dialog" aria-modal="true" aria-labelledby="rename-menu-title">
+    <section ref={panelRef} tabIndex={-1} className="menu-create-dialog" role="dialog" aria-modal="true" aria-labelledby="rename-menu-title">
       <header className="menu-create-dialog-head">
         <div><h2 id="rename-menu-title">{t('Rename menu')}</h2><p>{t('Use this to fix a typo. Batches already recorded for this menu show the new name too.')}</p></div>
         <button type="button" className="icon-button" aria-label={t('Close')} onClick={onClose} disabled={saving}><X size={18} /></button>

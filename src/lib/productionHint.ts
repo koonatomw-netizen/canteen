@@ -20,7 +20,8 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 /**
  * What recent sales say about one food (menu and meat): average made and sold each time it was made,
  * how much of it was thrown away, and a suggested batch size (average sold plus a small margin).
- * Returns null until the food has been made at least twice, so one odd day cannot steer the kitchen.
+ * Returns null until the food has been made at least twice and has at least one closed day of sales,
+ * so one odd day, or a food whose days were never closed, cannot steer the kitchen.
  */
 export function productionHint(input: { production: readonly HintProduction[]; sold: readonly HintAmount[]; waste: readonly HintAmount[] }, menuId: string, meatId: string): ProductionHint | null {
   const same = (row: { menuId: string | null; meatId: string | null }) => row.menuId === menuId && row.meatId === meatId;
@@ -28,7 +29,10 @@ export function productionHint(input: { production: readonly HintProduction[]; s
   const runs = new Set(made.map((row) => row.date)).size;
   if (runs < MIN_RUNS) return null;
   const madeTotal = made.reduce((sum, row) => sum + row.quantity, 0);
-  const soldTotal = input.sold.filter(same).reduce((sum, row) => sum + row.quantity, 0);
+  // Sales are only known for closed days. With no closed day for this food there is nothing to compare, so show no hint.
+  const soldRows = input.sold.filter(same);
+  if (soldRows.length === 0) return null;
+  const soldTotal = soldRows.reduce((sum, row) => sum + row.quantity, 0);
   const wasteTotal = input.waste.filter(same).reduce((sum, row) => sum + row.quantity, 0);
   const avgSold = soldTotal / runs;
   const suggested = Math.max(1, Math.ceil(avgSold * SAFETY_MARGIN));
