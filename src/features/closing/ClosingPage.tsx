@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { AlertTriangle, CalendarCheck, CheckCircle2, ChevronRight, ClipboardCheck, LockKeyhole, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, CheckCircle2, ChevronRight, Circle, ClipboardCheck, LockKeyhole, RotateCcw, X } from 'lucide-react';
 import { EmptyState, LoadingState, Notice } from '../../components/Feedback';
 import { WorkPageHeading } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
 import { advanceIfStillCurrentDate, formatBusinessDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
+import { RecordExpiredButton } from '../waste/RecordExpiredButton';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CLOSING_CHANGED_EVENT } from '../../lib/unclosedDays';
 import { formatFoodVariant, formatQuantity } from '../../lib/format';
@@ -57,6 +59,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   const previousToday = useRef(today);
   const [stock, setStock] = useState<ClosingVariant[]>([]);
   // Batches past their best-before date that are still counted as stock: if nobody records them as waste, closing books them as sold.
+  const [productionCount, setProductionCount] = useState<number | null>(null);
   const [expiredStock, setExpiredStock] = useState<{ name: string; boxes: number }[]>([]);
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -79,11 +82,12 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   async function load() {
     setBusy(true); setError('');
     const db = requireSupabase();
-    const [stockResult, laterResult, closingResult] = await Promise.all([
+    const [stockResult, laterResult, closingResult, productionCountResult] = await Promise.all([
       readAll<BatchRow>((from, to) => db.from('production_batches').select('id, production_date, expiry_date, created_at, menu_name_snapshot, meat_option_id, meat_options(name), stock_movements!inner(business_date, quantity_delta)').lte('production_date', businessDate).lte('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
       // Waste and other movements recorded after this day still reduce the same batches.
       readAll<LaterRow>((from, to) => db.from('production_batches').select('id, stock_movements!inner(quantity_delta)').lte('production_date', businessDate).gt('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
       db.from('daily_closings').select('id, version, status, closed_at, note, reopen_reason, closing_batch_counts(production_batch_id, expected_quantity, physical_remaining_quantity, calculated_sold_quantity, stock_adjustment_quantity, adjustment_reason, production_batches(menu_name_snapshot, meat_option_id))').eq('business_date', businessDate).order('version', { ascending: false }).limit(1).maybeSingle(),
+      db.from('production_batches').select('id', { count: 'exact', head: true }).eq('production_date', businessDate).is('deleted_at', null),
     ]);
     if (stockResult.error || laterResult.error || closingResult.error) setError(stockResult.error ?? laterResult.error ?? closingResult.error?.message ?? 'Could not load the closing count.');
     const laterDelta = new Map(laterResult.data.map((row) => [row.id, row.stock_movements.reduce((sum, movement) => sum + Number(movement.quantity_delta), 0)]));
@@ -153,6 +157,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       const changes = await db.from('activity_logs').select('occurred_at, entity_type, entity_id, before_data').eq('entity_type', 'production_batches').gt('occurred_at', latest.closed_at);
       previous = summarizeClosingLog(latest.closing_batch_counts as unknown as LoggedCount[], latest.closed_at, (changes.data ?? []) as LoggedChange[], new Map());
     }
+    setProductionCount(productionCountResult.error ? null : productionCountResult.count ?? null);
     setExpiredStock(latest?.status === 'closed' ? [] : [...expired].map(([name, boxes]) => ({ name, boxes })));
     setPreviousRound(new Map(previous.map((line) => [line.key, line])));
     setStock(variantRows);
@@ -209,6 +214,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
     return Array.from(groups.values());
   }, [results]);
   const selectedMenu = menuGroups.find((menu) => menu.key === selectedMenuKey) ?? null;
+  const closingModalRef = useDialogFocus<HTMLElement>(Boolean(selectedMenu) && showWriteControls && !busy);
   useEffect(() => {
     if (!selectedMenuKey) return;
     const previousOverflow = document.body.style.overflow;
@@ -233,6 +239,10 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   const remaining = alreadyClosed
     ? (closing?.closing_batch_counts ?? []).reduce((sum, row) => sum + Number(row.physical_remaining_quantity), 0)
     : results.reduce((sum, row) => sum + Number(counts[row.key] || 0), 0);
+
+  function matchExpected() {
+    setCounts((current) => Object.fromEntries(stock.map((variant) => [variant.key, current[variant.key] !== undefined && current[variant.key] !== '' ? current[variant.key] : String(variant.quantity_available)])));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setSuccess('');
@@ -280,12 +290,18 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   return <>
     {!embedded && <WorkPageHeading title="Daily closing" note={canEdit ? undefined : isAuditor ? 'View-only demo: changes are disabled.' : 'Review the saved closing for any business date. This account cannot change counts.'} />}
     {error && <Notice>{error}</Notice>}{success && <Notice tone="success">{success}</Notice>}
-    {canEdit && !busy && expiredStock.length > 0 && <section className="order-warning" role="alert"><AlertTriangle size={20} aria-hidden="true" /><div><strong>{t('Expired food is still counted as stock')}</strong><p>{expiredStock.reduce((sum, row) => sum + row.boxes, 0)} {t('boxes')}: {expiredStock.slice(0, 4).map((row) => `${row.name} (${row.boxes})`).join(', ')}{expiredStock.length > 4 ? ` +${expiredStock.length - 4}` : ''}. {t('Record it as waste first, or closing will count it as sold.')}</p><div className="order-warning-actions"><Link className="button button-primary" to="/waste">{t('Record as waste')}</Link></div></div></section>}
+    {canEdit && !busy && expiredStock.length > 0 && <section className="order-warning" role="alert"><AlertTriangle size={20} aria-hidden="true" /><div><strong>{t('Expired food is still counted as stock')}</strong><p>{expiredStock.reduce((sum, row) => sum + row.boxes, 0)} {t('boxes')}: {expiredStock.slice(0, 4).map((row) => `${row.name} (${row.boxes})`).join(', ')}{expiredStock.length > 4 ? ` +${expiredStock.length - 4}` : ''}. {t('Record it as waste first, or closing will count it as sold.')}</p><div className="order-warning-actions">{businessDate === today && !alreadyClosed ? <RecordExpiredButton today={today} onDone={(message) => { setSuccess(message); void load(); }} /> : <Link className="button button-primary" to="/waste">{t('Record as waste')}</Link>}</div></div></section>}
     <div className="closing-date-row"><label>{t('Business day')}<input type="date" value={businessDate} max={today} onChange={(event) => setBusinessDate(event.target.value)} /></label><span className={alreadyClosed ? 'closing-state closed' : 'closing-state'}>{alreadyClosed ? <><CheckCircle2 size={16} /> {t('Day closed')} · {t('version')} {closing.version}</> : <><CalendarCheck size={16} /> {t(showWriteControls ? closing?.status === 'reopened' ? 'Reopened · please count again' : 'Ready to count' : 'Day not closed')}</>}</span></div>
     {busy ? <section className="panel"><LoadingState label="Preparing this day’s count…" /></section> : <div className="closing-layout">
       {showWriteControls ? <form className="panel closing-form" onSubmit={submit}>
         <div className="panel-head"><div><h2>{t('How many are left?')}</h2></div><span className="form-panel-icon green"><ClipboardCheck size={20} /></span></div>
         {stock.length === 0 ? <EmptyState title="No stock to count" detail="You can close this day with no remaining stock, or record production and return here." /> : <>
+          {!alreadyClosed && canEdit && <ClosingChecklist items={[
+            { done: productionCount === null ? true : productionCount > 0, label: productionCount === 0 ? 'No production recorded for this day yet' : 'Production recorded', to: '/production', action: 'Add production' },
+            { done: expiredStock.length === 0, label: expiredStock.length === 0 ? 'No expired food in stock' : 'Expired food still in stock', to: '/waste', action: 'Open waste' },
+            { done: allCountsEntered, label: `${t('Counted')} ${stock.filter((variant) => counts[variant.key] !== undefined && counts[variant.key] !== '').length}/${stock.length}`, action: 'Fill the rest below' },
+          ]} />}
+          {!alreadyClosed && canEdit && <div className="closing-quick"><button type="button" className="button button-quiet" onClick={matchExpected}>{t('Everything matches the system')}</button><small>{t('Fills every empty count with the expected number. Then change only the menus that differ.')}</small></div>}
           <p className="closing-count-instruction">{t('Choose a menu to count. Only options with stock available today are shown.')}</p>
           <div className="closing-menu-list">{menuGroups.map((menu) => {
             const counted = menu.variants.filter((variant) => counts[variant.key] !== undefined && counts[variant.key] !== '').length;
@@ -322,7 +338,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       </aside>
     </div>}
     {showWriteControls && !busy && selectedMenu && <div className="closing-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedMenuKey(null); }}>
-      <section className="closing-modal" role="dialog" aria-modal="true" aria-labelledby="closing-modal-title">
+      <section ref={closingModalRef} tabIndex={-1} className="closing-modal" role="dialog" aria-modal="true" aria-labelledby="closing-modal-title">
         <header className="closing-modal-head"><div><span className="eyebrow">{t('MENU STOCK')}</span><h2 id="closing-modal-title">{selectedMenu.name}</h2><p>{t('Count all boxes of each option together.')}</p></div><button type="button" className="icon-button" aria-label={t('Close count window')} onClick={() => setSelectedMenuKey(null)}><X size={18} /></button></header>
         <div className="closing-count-head"><span>{t('MEAT OPTION')}</span><span>{t('AVAILABLE')}</span><span>{t('LEFT AT CLOSE')}</span><span>{t('SOLD')}</span></div>
         <div className="closing-modal-list">{selectedMenu.variants.map((variant) => {
@@ -344,4 +360,17 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       </section>
     </div>}
   </>;
+}
+
+function ClosingChecklist({ items }: { items: { done: boolean; label: string; to?: string; action: string }[] }) {
+  const { t } = useI18n();
+  const left = items.filter((item) => !item.done).length;
+  return <section className="closing-checklist" aria-label={t('Before closing')}>
+    <strong>{left === 0 ? t('Ready to close') : `${left} ${t(left === 1 ? 'thing left before closing' : 'things left before closing')}`}</strong>
+    <ul>{items.map((item) => <li key={item.label} className={item.done ? 'done' : 'todo'}>
+      <span className="closing-check-mark" aria-hidden="true">{item.done ? <CheckCircle2 size={16} /> : <Circle size={16} />}</span>
+      <span>{t(item.label)}</span>
+      {!item.done && item.to && <Link to={item.to}>{t(item.action)}</Link>}
+    </li>)}</ul>
+  </section>;
 }

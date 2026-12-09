@@ -35,5 +35,7 @@ Apply these (in order) to the live database **before** deploying the matching ap
 2. `20261209110000_post_close_waste.sql` – `counts_as_waste` on post-close stock-out reasons.
 3. `20261209120000_front_can_reopen_today.sql` – Front can reopen today's closing.
 4. `20261209130000_security_hardening_and_waste_reasons.sql` – waste insert guard, role check in `close_canteen_day`, new waste reasons.
+5. `20261209140000_correct_batch_menu.sql` – `correct_production_batch` can also change the menu (batch dialog).
+6. `20261209150000_rename_menu_item.sql` – Front and Admin can rename a menu (`rename_menu_item`).
 
 Also check Auth settings in the Supabase dashboard: email confirmation is now on in `supabase/config.toml`; turn it on for the live project too. `public/_headers` (Cloudflare) and `vercel.json` carry the same security headers; keep them in step.

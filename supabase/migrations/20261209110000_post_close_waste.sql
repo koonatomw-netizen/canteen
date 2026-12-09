@@ -5,6 +5,9 @@ alter table public.stock_out_reasons add column if not exists counts_as_waste bo
 insert into public.stock_out_reasons (name, counts_as_waste) values
   ('Discarded after closing', true), ('Expired', true), ('Spoiled', true)
 on conflict do nothing;
+-- If a reason with one of these names already existed (added by hand), make sure it counts as waste too.
+update public.stock_out_reasons set counts_as_waste = true
+where lower(trim(name)) in ('discarded after closing', 'expired', 'spoiled') and not counts_as_waste;
 
 alter table public.post_close_stock_outs add column if not exists counts_as_waste boolean not null default false;
 

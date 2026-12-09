@@ -2115,3 +2115,44 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 /* The form leads the page; the rest sits flatter. */
 .workflow-form-panel { border: 1px solid #b9d4c0; box-shadow: 0 6px 22px rgb(47 122 79 / 10%); }
 .front-today-workspace .panel:not(.workflow-form-panel) { box-shadow: none; }
+
+/* Batch dialog */
+.batch-edit-link { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; margin-top: 2px; padding: 0; border: 0; background: none; color: #2f6b47; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.batch-edit-link:hover { text-decoration: underline; }
+.batch-dialog-form { display: grid; gap: 14px; }
+.batch-dialog-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.batch-dialog-remove { display: grid; gap: 12px; }
+.button-danger { border: 1px solid #a8483a; background: #a8483a; color: #fff; }
+.button-danger-quiet { border: 1px solid #e3cfc9; background: #fff; color: #965b45; }
+
+.batch-row-open { cursor: pointer; }
+.batch-row-open:hover td { background: #f6faf6; }
+
+/* Closing checklist and quick fill */
+.closing-checklist { display: grid; gap: 8px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid #dfe8df; border-radius: 12px; background: #fafcf9; }
+.closing-checklist > strong { font-size: 14px; color: #2d4a38; }
+.closing-checklist ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.closing-checklist li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #3d5246; }
+.closing-checklist li.done { color: #5f6f65; }
+.closing-checklist li.done .closing-check-mark { color: #2f7a4f; }
+.closing-checklist li.todo .closing-check-mark { color: #b08a2e; }
+.closing-checklist li a { margin-left: auto; font-weight: 700; color: #2f6b47; }
+.closing-quick { display: grid; gap: 6px; margin-bottom: 12px; }
+.closing-quick .button { justify-self: start; min-height: 44px; }
+.closing-quick small { color: #5f6c64; font-size: 12px; }
+.batch-dialog-waste { justify-content: center; min-height: 44px; }
+.expired-confirm-text { font-size: 14px; font-weight: 600; color: #3d5246; }
+
+/* Undo toast */
+.undo-toast { position: fixed; z-index: 60; left: 50%; bottom: 84px; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px); padding: 10px 12px 10px 16px; transform: translateX(-50%); border-radius: 12px; background: #263a32; color: #fff; font-size: 14px; box-shadow: 0 12px 32px rgb(10 25 18 / 30%); }
+.undo-toast-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 35%); border-radius: 9px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.undo-toast-button:hover { background: rgb(255 255 255 / 12%); }
+
+/* Rename pencil in the menu picker */
+.picker-option { display: flex; align-items: center; gap: 8px; }
+.picker-option > span { flex: 1; }
+.picker-rename { display: inline-grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; margin: -8px -8px -8px 0; border: 0; border-radius: 8px; background: transparent; color: #8a978f; cursor: pointer; }
+.picker-rename:hover, .picker-rename:focus-visible { background: #eef3ee; color: #2f6b47; }
+.picker-rename { opacity: .4; }
+.picker-option:hover .picker-rename, .picker-option.active .picker-rename, .picker-rename:focus-visible { opacity: 1; }
+@media (hover: none) { .picker-rename { opacity: .7; } }
