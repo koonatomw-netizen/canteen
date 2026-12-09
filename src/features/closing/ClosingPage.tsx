@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AlertTriangle, CalendarCheck, CheckCircle2, ChevronRight, ClipboardCheck, LockKeyhole, RotateCcw, X } from 'lucide-react';
 import { EmptyState, LoadingState, Notice } from '../../components/Feedback';
-import { PageTitle } from '../../components/PageTitle';
+import { WorkPageHeading } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
 import { advanceIfStillCurrentDate, formatBusinessDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
@@ -17,7 +17,7 @@ import { useAuth } from '../auth/AuthContext';
 import { isReadOnlyDemo } from '../auth/permissions';
 import { useI18n } from '../../lib/i18n';
 
-interface BatchRow { id: string; production_date: string; created_at: string; menu_name_snapshot: string; meat_option_id: string | null; meat_options: { name: string } | null; stock_movements: { business_date: string; quantity_delta: number }[]; }
+interface BatchRow { id: string; production_date: string; expiry_date: string; created_at: string; menu_name_snapshot: string; meat_option_id: string | null; meat_options: { name: string } | null; stock_movements: { business_date: string; quantity_delta: number }[]; }
 interface LaterRow { id: string; stock_movements: { quantity_delta: number }[]; }
 interface ClosingVariant { minimum_count: number; fifo: (ClosingFifoBatch & { production_date: string; created_at: string; id: string })[]; key: string; menu_name_snapshot: string; menu_name: string; meat_option_id: string | null; meat_name: string | null; quantity_available: number; recorded: ClosingResult | null; adjustment_reason: string | null; }
 interface ClosingVariantResult extends ClosingVariant { calculation: ClosingResult | null; }
@@ -52,8 +52,12 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   const [searchParams] = useSearchParams();
   const requestedDate = searchParams.get('date');
   const [businessDate, setBusinessDate] = useState(requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && requestedDate <= today ? requestedDate : today);
+  // Admin can reopen any closed day; Front only today (the database enforces the same rule).
+  const canReopen = member?.role === 'admin' || (member?.role === 'front' && businessDate === today);
   const previousToday = useRef(today);
   const [stock, setStock] = useState<ClosingVariant[]>([]);
+  // Batches past their best-before date that are still counted as stock: if nobody records them as waste, closing books them as sold.
+  const [expiredStock, setExpiredStock] = useState<{ name: string; boxes: number }[]>([]);
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [selectedMenuKey, setSelectedMenuKey] = useState<string | null>(null);
@@ -76,7 +80,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
     setBusy(true); setError('');
     const db = requireSupabase();
     const [stockResult, laterResult, closingResult] = await Promise.all([
-      readAll<BatchRow>((from, to) => db.from('production_batches').select('id, production_date, created_at, menu_name_snapshot, meat_option_id, meat_options(name), stock_movements!inner(business_date, quantity_delta)').lte('production_date', businessDate).lte('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
+      readAll<BatchRow>((from, to) => db.from('production_batches').select('id, production_date, expiry_date, created_at, menu_name_snapshot, meat_option_id, meat_options(name), stock_movements!inner(business_date, quantity_delta)').lte('production_date', businessDate).lte('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
       // Waste and other movements recorded after this day still reduce the same batches.
       readAll<LaterRow>((from, to) => db.from('production_batches').select('id, stock_movements!inner(quantity_delta)').lte('production_date', businessDate).gt('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
       db.from('daily_closings').select('id, version, status, closed_at, note, reopen_reason, closing_batch_counts(production_batch_id, expected_quantity, physical_remaining_quantity, calculated_sold_quantity, stock_adjustment_quantity, adjustment_reason, production_batches(menu_name_snapshot, meat_option_id))').eq('business_date', businessDate).order('version', { ascending: false }).limit(1).maybeSingle(),
@@ -90,11 +94,13 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       ? new Map((latest.closing_batch_counts ?? []).map((row) => [row.production_batch_id, row]))
       : new Map<string, Count>();
     const variants = new Map<string, ClosingVariant>();
+    const expired = new Map<string, number>();
     for (const batch of stockResult.data) {
       const recorded = recordedCounts.get(batch.id);
       if (latest?.status === 'closed' && !recorded) continue;
       const quantityAvailable = recorded?.expected_quantity ?? getBatchBalance(batch.stock_movements, businessDate);
       if (quantityAvailable <= 0 && !recorded) continue;
+      if (!recorded && batch.expiry_date < businessDate) { const name = formatFoodVariant(batch.menu_name_snapshot, batch.meat_options?.name); expired.set(name, (expired.get(name) ?? 0) + quantityAvailable); }
       const key = JSON.stringify([batch.menu_name_snapshot, batch.meat_option_id]);
       const existing = variants.get(key);
       const fifoBatch = { id: batch.id, production_date: batch.production_date, created_at: batch.created_at, expected: quantityAvailable, laterDelta: laterDelta.get(batch.id) ?? 0 };
@@ -147,6 +153,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       const changes = await db.from('activity_logs').select('occurred_at, entity_type, entity_id, before_data').eq('entity_type', 'production_batches').gt('occurred_at', latest.closed_at);
       previous = summarizeClosingLog(latest.closing_batch_counts as unknown as LoggedCount[], latest.closed_at, (changes.data ?? []) as LoggedChange[], new Map());
     }
+    setExpiredStock(latest?.status === 'closed' ? [] : [...expired].map(([name, boxes]) => ({ name, boxes })));
     setPreviousRound(new Map(previous.map((line) => [line.key, line])));
     setStock(variantRows);
     setClosing(latest);
@@ -248,7 +255,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   }
 
   async function reopen() {
-    if (!canEdit || member?.role !== 'admin') return;
+    if (!canEdit || !canReopen) return;
     if (!closing || !reopenReason.trim()) { setError(t('Add a reason before reopening this day.')); return; }
     if (!window.confirm(`${t('Reopen the closing for')} ${formatBusinessDate(businessDate)}? ${t('Your reason and the original count will be kept in the activity log.')}`)) return;
     setError(''); setSuccess(''); setSaving(true);
@@ -271,12 +278,13 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   }
 
   return <>
-    {!embedded && <PageTitle eyebrow={canEdit ? 'THE LAST THING BEFORE HOME' : 'READ-ONLY AUDIT'} title="Daily closing" detail={canEdit ? 'Count what’s still in the kitchen. Enter one total for each menu and meat option.' : isAuditor ? t('View-only demo: changes are disabled.') : 'Review the saved closing for any business date. This account cannot change counts.'} />}
+    {!embedded && <WorkPageHeading title="Daily closing" note={canEdit ? undefined : isAuditor ? 'View-only demo: changes are disabled.' : 'Review the saved closing for any business date. This account cannot change counts.'} />}
     {error && <Notice>{error}</Notice>}{success && <Notice tone="success">{success}</Notice>}
+    {canEdit && !busy && expiredStock.length > 0 && <section className="order-warning" role="alert"><AlertTriangle size={20} aria-hidden="true" /><div><strong>{t('Expired food is still counted as stock')}</strong><p>{expiredStock.reduce((sum, row) => sum + row.boxes, 0)} {t('boxes')}: {expiredStock.slice(0, 4).map((row) => `${row.name} (${row.boxes})`).join(', ')}{expiredStock.length > 4 ? ` +${expiredStock.length - 4}` : ''}. {t('Record it as waste first, or closing will count it as sold.')}</p><div className="order-warning-actions"><Link className="button button-primary" to="/waste">{t('Record as waste')}</Link></div></div></section>}
     <div className="closing-date-row"><label>{t('Business day')}<input type="date" value={businessDate} max={today} onChange={(event) => setBusinessDate(event.target.value)} /></label><span className={alreadyClosed ? 'closing-state closed' : 'closing-state'}>{alreadyClosed ? <><CheckCircle2 size={16} /> {t('Day closed')} · {t('version')} {closing.version}</> : <><CalendarCheck size={16} /> {t(showWriteControls ? closing?.status === 'reopened' ? 'Reopened · please count again' : 'Ready to count' : 'Day not closed')}</>}</span></div>
     {busy ? <section className="panel"><LoadingState label="Preparing this day’s count…" /></section> : <div className="closing-layout">
       {showWriteControls ? <form className="panel closing-form" onSubmit={submit}>
-        <div className="panel-head"><div><span className="eyebrow">{t('PHYSICAL STOCK COUNT')}</span><h2>{t('How many are left?')}</h2></div><span className="form-panel-icon green"><ClipboardCheck size={20} /></span></div>
+        <div className="panel-head"><div><h2>{t('How many are left?')}</h2></div><span className="form-panel-icon green"><ClipboardCheck size={20} /></span></div>
         {stock.length === 0 ? <EmptyState title="No stock to count" detail="You can close this day with no remaining stock, or record production and return here." /> : <>
           <p className="closing-count-instruction">{t('Choose a menu to count. Only options with stock available today are shown.')}</p>
           <div className="closing-menu-list">{menuGroups.map((menu) => {
@@ -294,7 +302,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
         <label className="closing-note">{t('Note')} <span className="optional-label">{t('OPTIONAL')}</span><textarea rows={2} placeholder={t('Anything unusual about today?')} value={note} onChange={(event) => setNote(event.target.value)} disabled={!canEdit || alreadyClosed} /></label>
         {!alreadyClosed && canEdit && !allCountsEntered && <p className="closing-submit-hint">{t('Count every menu and meat option to close the day.')} ({stock.filter((variant) => counts[variant.key] !== undefined && counts[variant.key] !== '').length}/{stock.length})</p>}
         {!alreadyClosed && <button className="button button-primary closing-submit" disabled={!canEdit || saving || !allCountsEntered || adjustmentMissing || anyBelowMinimum}><LockKeyhole size={17} />{saving ? t('Saving closing…') : t('Close this day')}</button>}
-      </form> : <section className="panel closing-form closing-readonly-panel"><div className="panel-head"><div><span className="eyebrow">{t('READ-ONLY AUDIT')}</span><h2>{t(alreadyClosed ? 'Closing details' : 'No closing recorded')}</h2></div><span className="form-panel-icon green"><ClipboardCheck size={20} /></span></div>
+      </form> : <section className="panel closing-form closing-readonly-panel"><div className="panel-head"><div><h2>{t(alreadyClosed ? 'Closing details' : 'No closing recorded')}</h2></div><span className="form-panel-icon green"><ClipboardCheck size={20} /></span></div>
         {stock.length === 0 ? <EmptyState title={alreadyClosed ? 'No stock was recorded for this closing' : 'No stock to review'} detail={t('Choose another business day to inspect its closing record.')} /> : <div className="closing-audit-list">{stock.map((variant) => <article className="closing-audit-row" key={variant.key}><strong>{formatFoodVariant(variant.menu_name, variant.meat_name)}</strong><span>{t('Available')}: {formatQuantity(variant.quantity_available)} {t('boxes')}</span><span>{t('Left at close')}: {variant.recorded ? formatQuantity(variant.recorded.physical) : '—'} {t('boxes')}</span><span>{t('Sold')}: {variant.recorded ? formatQuantity(variant.recorded.sold) : '—'} {t('boxes')}</span>{variant.recorded?.adjustment ? <span>{t('Stock adjustments')}: {formatQuantity(variant.recorded.adjustment)} · {t(variant.adjustment_reason ?? '')}</span> : null}</article>)}</div>}
         {closing?.note && <p className="closing-reopen-note"><strong>{t('Note')}:</strong> {closing.note}</p>}
         {closing?.reopen_reason && <p className="closing-reopen-note"><strong>{t('Reopened because:')}</strong> {closing.reopen_reason}</p>}
@@ -303,7 +311,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
         <section className="panel close-totals"><span className="eyebrow">{t('END OF DAY')}</span><h2>{t('Here’s the picture.')}</h2><div className="close-total"><span>{t('Boxes still here')}</span><strong>{formatQuantity(remaining)}</strong></div><div className="close-total"><span>{t('Inferred sold')}</span><strong>{formatQuantity(inferredSales)}</strong></div><div className="close-total"><span>{t('Stock adjustments')}</span><strong>{formatQuantity(adjustments)}</strong></div><div className="close-equation">{t('Available stock')} <span>−</span> {t('count')} = {t('sold')}</div>
           {canEdit && !alreadyClosed && <div className="closing-footnote"><AlertTriangle size={15} /><span>{t('Unrecorded losses may look like sales. Record known meals and other losses before closing.')}</span></div>}
           {alreadyClosed && closing?.closed_at && <p className="closed-at">Closed at {new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' }).format(new Date(closing.closed_at))} ICT</p>}
-          {alreadyClosed && (member?.role === 'admin' || isAuditor) && (member?.role === 'admin' && showReopenForm ? <form className="reopen-reason-form" onSubmit={(event) => { event.preventDefault(); void reopen(); }}><label>{t('Why does this closing need correction?')}<textarea rows={3} maxLength={1000} minLength={3} required value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} placeholder={t('Describe what was counted incorrectly')} /></label><div className="reopen-reason-actions"><button type="button" className="button button-quiet" onClick={() => { setShowReopenForm(false); setReopenReason(''); }}>{t('Cancel')}</button><button className="button button-primary" disabled={saving || reopenReason.trim().length < 3}><RotateCcw size={15} />{saving ? t('Reopening…') : t('Reopen with reason')}</button></div></form> : <button className="button button-quiet reopen-button" onClick={() => { if (member?.role === 'admin') setShowReopenForm(true); }} disabled={!canEdit || saving}><RotateCcw size={16} /> {t('Reopen day')}</button>)}
+          {alreadyClosed && (canReopen || isAuditor) && (canReopen && showReopenForm ? <form className="reopen-reason-form" onSubmit={(event) => { event.preventDefault(); void reopen(); }}><label>{t('Why does this closing need correction?')}<textarea rows={3} maxLength={1000} minLength={3} required value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} placeholder={t('Describe what was counted incorrectly')} /></label><div className="reopen-reason-actions"><button type="button" className="button button-quiet" onClick={() => { setShowReopenForm(false); setReopenReason(''); }}>{t('Cancel')}</button><button className="button button-primary" disabled={saving || reopenReason.trim().length < 3}><RotateCcw size={15} />{saving ? t('Reopening…') : t('Reopen with reason')}</button></div></form> : <button className="button button-quiet reopen-button" onClick={() => { if (canReopen) setShowReopenForm(true); }} disabled={!canEdit || saving}><RotateCcw size={16} /> {t('Reopen day')}</button>)}
           {!alreadyClosed && member?.role === 'admin' && businessDate < today && (showSystemClose
             ? <form className="reopen-reason-form" onSubmit={(event) => { event.preventDefault(); void closeFromSystemStock(); }}><label>{t('Why is this day being closed without a physical count?')}<textarea rows={3} maxLength={1000} minLength={3} required value={systemCloseReason} onChange={(event) => setSystemCloseReason(event.target.value)} placeholder={t('For example: nobody counted stock that day')} /></label><p className="closing-reopen-note">{t('Nothing is counted as sold and no stock is adjusted. The closing records the stock the system calculated.')}</p><div className="reopen-reason-actions"><button type="button" className="button button-quiet" onClick={() => { setShowSystemClose(false); setSystemCloseReason(''); }}>{t('Cancel')}</button><button className="button button-primary" disabled={saving || systemCloseReason.trim().length < 3}><LockKeyhole size={15} />{saving ? t('Saving closing…') : t('Close from system stock')}</button></div></form>
             : <button type="button" className="button button-quiet reopen-button" onClick={() => setShowSystemClose(true)} disabled={saving}><LockKeyhole size={16} /> {t('Close from system stock')}</button>)}

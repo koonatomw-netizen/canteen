@@ -1,5 +1,14 @@
 # Cloudflare Pages: file names under /assets/ change on every build, so they can
 # be cached for a year. The page itself must be re-checked so new deploys load.
+# The security headers below match vercel.json; keep the two in step.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-7JDC1S295ke5I1DLW6gwgSkMHtKM4yoVaM5zv8COLFA=' 'sha256-a2Hq2UDYcsHqJOaw1Nf7VeF0PhDXJGA4F8uXr2xhFWw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://smkprxwxhhenrtzhowhr.supabase.co; connect-src 'self' https://smkprxwxhhenrtzhowhr.supabase.co wss://smkprxwxhhenrtzhowhr.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 

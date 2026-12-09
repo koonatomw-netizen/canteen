@@ -33,7 +33,7 @@ const batches = []; let n = 0; for (const [name, ds] of recentPlan) { const m = 
 const closings = [1, 2].map((n) => ({ id: 'close-' + n, business_date: daysAgo(n), version: 1, status: 'closed', closed_at: new Date().toISOString(), note: null, reopen_reason: null, closing_batch_counts: [] }));
 const wasteReasons = ['Expired', 'Spoiled', 'Dropped', 'Other'].map((name, i) => ({ id: `wr${i}`, name, active: true }));
 
-const tables = { meat_options: meats, menu_items: menus, production_batches: batches, waste_reasons: wasteReasons, stock_out_reasons: [{ id: 'so1', name: 'Staff meal', active: true }], expense_categories: [{ id: 'ec1', name: 'Ingredients', active: true }], stores: [{ id: 's1', name: 'Local market', active: true }], settings: [{ key: 'kitchen_closing_time', value: '19:00' }, { key: 'default_shelf_life_days', value: '3' }, { key: 'timezone', value: 'Asia/Bangkok' }, { key: 'currency', value: 'THB' }] };
+const tables = { meat_options: meats, menu_items: menus, production_batches: batches, waste_reasons: wasteReasons, stock_out_reasons: [{ id: 'so1', name: 'Staff meal', active: true, counts_as_waste: false }, { id: 'so2', name: 'Discarded after closing', active: true, counts_as_waste: true }], expense_categories: [{ id: 'ec1', name: 'Ingredients', active: true }], stores: [{ id: 's1', name: 'Local market', active: true }], settings: [{ key: 'kitchen_closing_time', value: '19:00' }, { key: 'default_shelf_life_days', value: '3' }, { key: 'timezone', value: 'Asia/Bangkok' }, { key: 'currency', value: 'THB' }] };
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 const send = (res, status, body) => { res.writeHead(status, { ...cors, 'content-type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
@@ -136,6 +136,9 @@ http.createServer(async (req, res) => {
         for (const v of url.searchParams.getAll('production_date')) { if (v.startsWith('eq.') && r.production_date !== v.slice(3)) return false; if (v.startsWith('gte.') && r.production_date < v.slice(4)) return false; if (v.startsWith('lte.') && r.production_date > v.slice(4)) return false; }
         return true;
       });
+    }
+    else if (table === 'v_stock_by_batch') { // lets the Waste page pick a menu and meat in the demo; every batch is treated as fully in stock
+      rows = batches.filter((b) => !b.deleted_at).map((b) => ({ id: b.id, menu_id: b.menu_id, menu_name: b.menu_name_snapshot + (b.meat_options ? ' · ' + b.meat_options.name : ''), production_date: b.production_date, expiry_date: b.expiry_date, quantity_remaining: b.quantity_produced, created_at: b.created_at }));
     }
     else rows = tables[table] || [];
     // Honour limit/offset: "latest closing" asks for one row and fails if it gets two.
