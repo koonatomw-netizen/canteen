@@ -137,6 +137,9 @@ http.createServer(async (req, res) => {
         return true;
       });
     }
+    else if (table === 'v_stock_by_batch') { // lets the Waste page pick a menu and meat in the demo; every batch is treated as fully in stock
+      rows = batches.filter((b) => !b.deleted_at).map((b) => ({ id: b.id, menu_id: b.menu_id, menu_name: b.menu_name_snapshot + (b.meat_options ? ' · ' + b.meat_options.name : ''), production_date: b.production_date, expiry_date: b.expiry_date, quantity_remaining: b.quantity_produced }));
+    }
     else rows = tables[table] || [];
     // Honour limit/offset: "latest closing" asks for one row and fails if it gets two.
     const offset = Number(url.searchParams.get('offset')) || 0; const limit = Number(url.searchParams.get('limit')) || rows.length;

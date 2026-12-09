@@ -13,3 +13,15 @@ export function PageTitle({ eyebrow, title, detail, action }: { eyebrow?: string
     </div>
   );
 }
+
+/**
+ * Work pages (Production, Stock, Waste, Closing) show no big heading, so they look the same on their own
+ * as inside "Today's work". The title stays for screen readers, and read-only accounts still see a short note.
+ */
+export function WorkPageHeading({ title, note }: { title: string; note?: string }) {
+  const { t } = useI18n();
+  return <>
+    <h1 className="sr-only">{t(title)}</h1>
+    {note && <p className="page-readonly-note">{t(note)}</p>}
+  </>;
+}

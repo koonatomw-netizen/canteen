@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AlertTriangle, CalendarCheck, CheckCircle2, ChevronRight, ClipboardCheck, LockKeyhole, RotateCcw, X } from 'lucide-react';
 import { EmptyState, LoadingState, Notice } from '../../components/Feedback';
-import { PageTitle } from '../../components/PageTitle';
+import { WorkPageHeading } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
 import { advanceIfStillCurrentDate, formatBusinessDate } from '../../lib/dates';
 import { useBusinessDate } from '../../lib/useBusinessDate';
@@ -271,7 +271,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   }
 
   return <>
-    {!embedded && <PageTitle eyebrow={canEdit ? 'THE LAST THING BEFORE HOME' : 'READ-ONLY AUDIT'} title="Daily closing" detail={canEdit ? 'Count what’s still in the kitchen. Enter one total for each menu and meat option.' : isAuditor ? t('View-only demo: changes are disabled.') : 'Review the saved closing for any business date. This account cannot change counts.'} />}
+    {!embedded && <WorkPageHeading title="Daily closing" note={canEdit ? undefined : isAuditor ? 'View-only demo: changes are disabled.' : 'Review the saved closing for any business date. This account cannot change counts.'} />}
     {error && <Notice>{error}</Notice>}{success && <Notice tone="success">{success}</Notice>}
     <div className="closing-date-row"><label>{t('Business day')}<input type="date" value={businessDate} max={today} onChange={(event) => setBusinessDate(event.target.value)} /></label><span className={alreadyClosed ? 'closing-state closed' : 'closing-state'}>{alreadyClosed ? <><CheckCircle2 size={16} /> {t('Day closed')} · {t('version')} {closing.version}</> : <><CalendarCheck size={16} /> {t(showWriteControls ? closing?.status === 'reopened' ? 'Reopened · please count again' : 'Ready to count' : 'Day not closed')}</>}</span></div>
     {busy ? <section className="panel"><LoadingState label="Preparing this day’s count…" /></section> : <div className="closing-layout">

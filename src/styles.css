@@ -2075,3 +2075,7 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 .audit-closing-counts tbody th { font-weight: 500; }
 .audit-closing-counts small { display: block; margin-top: 2px; font-size: 12px; }
 .closing-previous-count { grid-column: 1 / -1; margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Text for screen readers only, e.g. the page title on work pages that show no heading. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.page-readonly-note { margin: 0 0 16px; color: #5a6f62; font-size: 14px; }

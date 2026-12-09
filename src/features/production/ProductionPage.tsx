@@ -11,7 +11,7 @@ import { RECENT_MENU_DAYS, recentMenuIds } from '../../lib/recentMenus';
 import { summarizeToday, type TodayBatchRow } from '../../lib/todaySummary';
 import { lastQuantityFor } from '../../lib/lastQuantity';
 import { EmptyState, LoadingState, Notice } from '../../components/Feedback';
-import { PageTitle } from '../../components/PageTitle';
+import { WorkPageHeading } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
 import { useLocalDraft } from '../../lib/localDrafts';
 import { useAuth } from '../auth/AuthContext';
@@ -298,7 +298,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
   }
 
   return <>
-    {!embedded && <PageTitle eyebrow={canEdit ? 'FRESH FROM THE KITCHEN' : 'PRODUCTION HISTORY'} title="Production" detail={canEdit ? 'Record today’s prepared food. Every entry creates its own batch.' : isReadOnlyDemo(member?.role) ? t('View-only demo: changes are disabled.') : 'Review production batches. This account cannot change records.'} action={showWriteControls ? <button type="button" onClick={() => setShowMenuDialog(true)} className="button button-quiet"><Plus size={17} />{t('Add a menu')}</button> : undefined} />}
+    {!embedded && <WorkPageHeading title="Production" note={canEdit ? undefined : isReadOnlyDemo(member?.role) ? 'View-only demo: changes are disabled.' : 'Review production batches. This account cannot change records.'} />}
     {error && <Notice>{error}</Notice>}{success && <Notice tone="success">{success}</Notice>}
     <DuplicateProductionDialog open={Boolean(duplicatePrompt)} foodName={duplicatePrompt?.foodName ?? ''} productionDate={duplicatePrompt?.productionDate ?? ''} saving={saving} onConfirm={() => void confirmDuplicateBatch()} onDismiss={() => { if (!saving) setDuplicatePrompt(null); }} />
     <div className="workflow-grid production-grid">
