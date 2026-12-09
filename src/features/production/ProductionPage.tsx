@@ -11,6 +11,7 @@ import { RECENT_MENU_DAYS, recentMenuIds } from '../../lib/recentMenus';
 import { summarizeToday, type TodayBatchRow } from '../../lib/todaySummary';
 import { lastQuantityFor } from '../../lib/lastQuantity';
 import { mealOf } from '../../lib/meal';
+import { productionHint, type HintAmount, type HintProduction } from '../../lib/productionHint';
 import { EmptyState, LoadingState, Notice } from '../../components/Feedback';
 import { WorkPageHeading } from '../../components/PageTitle';
 import { DraftStatus } from '../../components/DraftStatus';
@@ -64,6 +65,8 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
   const [meatOptionId, setMeatOptionId] = useState('');
   const [recentMenuIdList, setRecentMenuIdList] = useState<string[]>([]);
   const [weekBatches, setWeekBatches] = useState<TodayBatchRow[]>([]);
+  // Last 4 weeks of production, sales (from closings) and waste, so the form can say what usually sells.
+  const [hintData, setHintData] = useState<{ production: HintProduction[]; sold: HintAmount[]; waste: HintAmount[] } | null>(null);
   const [productionDate, setProductionDate] = useState(today);
   const [quantity, setQuantity] = useState('');
   const [expiryDate, setExpiryDate] = useState(today);
@@ -107,6 +110,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
     if (menuResult.error || meatResult.error || batchResult.error) setError(menuResult.error?.message ?? meatResult.error?.message ?? batchResult.error?.message ?? 'Could not load production.');
     const availableMenus = (menuResult.data ?? []) as MenuItem[];
     const availableMeats = (meatResult.data ?? []) as MeatOption[];
+    void loadHintData(db);
     const preference = readPreference(preferenceKey);
     setMenus(availableMenus);
     setMeatOptions(availableMeats);
@@ -118,7 +122,25 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
     setBusy(false);
   }
 
+  type FoodRef = { menu_id: string | null; meat_option_id: string | null };
+  async function loadHintData(db: ReturnType<typeof requireSupabase>) {
+    const since = addCalendarDays(today, -28);
+    const [made, closings, wasted] = await Promise.all([
+      readAll<FoodRef & { production_date: string; quantity_produced: number }>((from, to) => db.from('production_batches').select('menu_id, meat_option_id, production_date, quantity_produced').gte('production_date', since).lte('production_date', today).is('deleted_at', null).order('id').range(from, to)),
+      readAll<{ closing_batch_counts: { calculated_sold_quantity: number; production_batches: FoodRef | null }[] }>((from, to) => db.from('daily_closings').select('id, closing_batch_counts(calculated_sold_quantity, production_batches(menu_id, meat_option_id))').eq('status', 'closed').gte('business_date', since).lte('business_date', today).order('id').range(from, to)),
+      readAll<{ quantity: number; production_batches: FoodRef | null }>((from, to) => db.from('waste_records').select('quantity, production_batches(menu_id, meat_option_id)').gte('waste_date', since).lte('waste_date', today).is('deleted_at', null).order('id').range(from, to)),
+    ]);
+    // The hint is a bonus: if any read fails (for example a role without access), just show none.
+    if (made.error || closings.error || wasted.error) { setHintData(null); return; }
+    setHintData({
+      production: made.data.map((row) => ({ menuId: row.menu_id, meatId: row.meat_option_id, date: row.production_date, quantity: Number(row.quantity_produced) })),
+      sold: closings.data.flatMap((day) => day.closing_batch_counts).map((row) => ({ menuId: row.production_batches?.menu_id ?? null, meatId: row.production_batches?.meat_option_id ?? null, quantity: Number(row.calculated_sold_quantity) })),
+      waste: wasted.data.map((row) => ({ menuId: row.production_batches?.menu_id ?? null, meatId: row.production_batches?.meat_option_id ?? null, quantity: Number(row.quantity) })),
+    });
+  }
+
   const todaySummary = summarizeToday(weekBatches, today);
+  const hint = menuId && meatOptionId && hintData ? productionHint(hintData, menuId, meatOptionId) : null;
   const lastQuantity = menuId && meatOptionId ? lastQuantityFor(weekBatches, menuId, meatOptionId) : null;
   const suggestedQuantity = useRef<string | null>(null);
   const justSaved = useRef(false);
@@ -314,7 +336,7 @@ export function ProductionPage({ embedded = false }: { embedded?: boolean }) {
               {meatOptions.length <= 5 ? <SegmentedChoice options={meatOptions} value={meatOptionId} disabled={!canEdit} labelledBy="production-meat-label" onChange={(next) => { setMeatOptionId(next); rememberSelection(menuId, next); }} /> : <select aria-labelledby="production-meat-label" required value={meatOptionId} disabled={!canEdit} onChange={(event) => { const next = event.target.value; setMeatOptionId(next); rememberSelection(menuId, next); }}><option value="">{t('Choose')}</option>{meatOptions.map((meat) => <option key={meat.id} value={meat.id}>{meat.name}</option>)}</select>}
             </div>
           </div>
-          <div className="form-two-cols"><div className="field-group"><span className="field-label" id="production-quantity-label">{t('Boxes prepared')}</span><div className="qty-stepper"><button type="button" className="qty-step" aria-label={t('Decrease boxes')} disabled={!canEdit || (Number(quantity) || 0) <= 1} onClick={() => setQuantity(String(Math.max(1, (Number(quantity) || 0) - 1)))}><Minus size={20} /></button><input aria-labelledby="production-quantity-label" required type="number" min="1" step="1" inputMode="numeric" placeholder={t('e.g. 20')} value={quantity} disabled={!canEdit} onChange={(event) => setQuantity(event.target.value)} /><button type="button" className="qty-step" aria-label={t('Increase boxes')} disabled={!canEdit} onClick={() => setQuantity(String((Number(quantity) || 0) + 1))}><Plus size={20} /></button></div>{lastQuantity !== null && <small className="field-help">{t('Last made')}: {formatQuantity(lastQuantity)} {t('boxes')}</small>}</div><label>{t('Made on')}<span className="input-icon-wrap"><input required type="date" value={productionDate} disabled={!canEdit} onChange={(event) => setProductionDate(event.target.value)} /><CalendarDays size={16} /></span></label></div>
+          <div className="form-two-cols"><div className="field-group"><span className="field-label" id="production-quantity-label">{t('Boxes prepared')}</span><div className="qty-stepper"><button type="button" className="qty-step" aria-label={t('Decrease boxes')} disabled={!canEdit || (Number(quantity) || 0) <= 1} onClick={() => setQuantity(String(Math.max(1, (Number(quantity) || 0) - 1)))}><Minus size={20} /></button><input aria-labelledby="production-quantity-label" required type="number" min="1" step="1" inputMode="numeric" placeholder={t('e.g. 20')} value={quantity} disabled={!canEdit} onChange={(event) => setQuantity(event.target.value)} /><button type="button" className="qty-step" aria-label={t('Increase boxes')} disabled={!canEdit} onClick={() => setQuantity(String((Number(quantity) || 0) + 1))}><Plus size={20} /></button></div>{lastQuantity !== null && <small className="field-help">{t('Last made')}: {formatQuantity(lastQuantity)} {t('boxes')}</small>}{hint && <small className="field-help production-hint-line">{t('Last 4 weeks, each time made')}: {hint.avgMade} {t('made')} · {hint.avgSold} {t('sold')}{hint.wastePercent === null ? '' : ` · ${hint.wastePercent}% ${t('wasted')}`}. {t('Suggested')}: <button type="button" className="link-button" disabled={!canEdit} onClick={() => setQuantity(String(hint.suggested))}>{hint.suggested} {t('boxes')}</button></small>}{hint && Number(quantity) > hint.comfortableMax && <small className="field-error" role="status">{t('More than recent sales support. Most of this could be wasted.')}</small>}</div><label>{t('Made on')}<span className="input-icon-wrap"><input required type="date" value={productionDate} disabled={!canEdit} onChange={(event) => setProductionDate(event.target.value)} /><CalendarDays size={16} /></span></label></div>
           <label>{t('Best before')}<input required type="date" min={productionDate} value={expiryDate} disabled={!canEdit} onChange={(event) => setExpiryDate(event.target.value)} /><small className="field-help">{t('Suggested from this menu’s shelf life. Change it if this batch needs a different date.')}</small></label>
           <label>{t('Note')} <span className="optional-label">{t('OPTIONAL')}</span><textarea rows={2} placeholder={t('Anything the next shift should know?')} value={notes} disabled={!canEdit} onChange={(event) => setNotes(event.target.value)} /></label>
           {canEdit && <DraftStatus status={draftStatus} />}
