@@ -2156,3 +2156,28 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 .picker-rename { opacity: .4; }
 .picker-option:hover .picker-rename, .picker-option.active .picker-rename, .picker-rename:focus-visible { opacity: 1; }
 @media (hover: none) { .picker-rename { opacity: .7; } }
+
+/* Reports: breakdown row, one options button, scroll hint on tabs */
+.report-breakdown-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+@media (max-width: 980px) { .report-breakdown-grid { grid-template-columns: 1fr; } }
+.report-breakdown-panel .panel-head p { margin: 2px 0 0; font-size: 12px; color: #5f6c64; }
+.report-breakdown-empty { margin: 12px 0 0; color: #5f6c64; font-size: 13px; }
+.report-meal-rows { display: grid; gap: 10px; margin-top: 12px; }
+.report-meal-row { display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
+.report-meal-row b { font-size: 18px; color: #345a43; }
+.report-meal-row b.is-high { color: #a8483a; }
+.report-reason-list { display: grid; gap: 9px; margin: 12px 0 0; padding: 0; list-style: none; }
+.report-reason-list li { display: grid; grid-template-columns: minmax(90px, 1.3fr) 1fr 32px; align-items: center; gap: 10px; font-size: 13px; }
+.report-reason-bar { height: 8px; border-radius: 4px; background: #edf1ec; overflow: hidden; }
+.report-reason-bar i { display: block; height: 100%; background: #d98b6e; }
+.report-planning-tag { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #fbeee6; color: #9a5a3c; font-size: 11px; font-style: normal; font-weight: 700; }
+.report-weekday-bars { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 6px; height: 110px; margin-top: 12px; }
+.report-weekday-bar { display: grid; grid-template-rows: 14px 1fr 16px; align-items: end; justify-items: center; height: 100%; }
+.report-weekday-bar i { width: 70%; border-radius: 4px 4px 0 0; background: #cfdccf; }
+.report-weekday-bar i.is-peak { background: #d98b6e; }
+.report-weekday-value { font-size: 11px; color: #5f6c64; }
+.report-weekday-bar small { font-size: 11px; color: #5f6c64; }
+.report-download-section { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #edf0eb; }
+.report-tabs { background: linear-gradient(to right, #f8f8f4 30%, rgb(248 248 244 / 0)) left center / 28px 100% no-repeat local, linear-gradient(to left, #f8f8f4 30%, rgb(248 248 244 / 0)) right center / 28px 100% no-repeat local, linear-gradient(to right, rgb(0 0 0 / 14%), rgb(0 0 0 / 0)) left center / 12px 100% no-repeat scroll, linear-gradient(to left, rgb(0 0 0 / 14%), rgb(0 0 0 / 0)) right center / 12px 100% no-repeat scroll; }
+.report-breakdown-panel { padding: 20px; }
+.report-breakdown-panel .panel-head h2 { margin: 0; font-size: 16px; }

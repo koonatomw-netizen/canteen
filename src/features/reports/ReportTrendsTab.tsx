@@ -51,11 +51,11 @@ export function ReportTrendsTab(props: { weekday: ReturnType<typeof weekdaySales
   const hasTrend = props.trend.some((week) => week.wastePercent !== null);
   return <>
     <section className="panel report-trend-panel">
-      <div className="panel-head"><div><span className="eyebrow">{t('LAST 8 WEEKS')}</span><h2>{t('Weekly waste rate')}</h2><p>{t('Waste divided by production for each Monday–Sunday week.')}</p></div></div>
+      <div className="panel-head"><div><h2>{t('Weekly waste rate')}</h2><p>{t('Waste divided by production for each Monday–Sunday week.')}</p></div></div>
       {props.busy ? <LoadingState label="Building your report…" /> : hasTrend ? <TrendLine weeks={props.trend} /> : <EmptyState title="No production in the last 8 weeks" detail="The trend appears once food is produced." />}
     </section>
     <section className="panel report-weekday-panel">
-      <div className="panel-head"><div><span className="eyebrow">{t('LAST 4 WEEKS')}</span><h2>{t('Average sold by weekday')}</h2><p>{t('Average boxes sold on days the option was on offer. Darker means more.')}</p></div></div>
+      <div className="panel-head"><div><h2>{t('Average sold by weekday')}</h2><p>{t('Average boxes sold on days the option was on offer. Darker means more.')}</p></div></div>
       {props.busy ? <LoadingState label="Building your report…" /> : props.weekday.length === 0 ? <EmptyState title="No closed days yet" detail="Weekday sales appear after daily closing is completed." /> : <WeekdayGrid rows={props.weekday} />}
     </section>
   </>;
