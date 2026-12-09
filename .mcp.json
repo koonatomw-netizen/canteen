@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "canteen": {
+      "command": "node",
+      "args": ["scripts/mcp-server.mjs"],
+      "env": {
+        "CANTEEN_SUPABASE_URL": "${CANTEEN_SUPABASE_URL}",
+        "CANTEEN_SUPABASE_KEY": "${CANTEEN_SUPABASE_KEY}",
+        "CANTEEN_EMAIL": "${CANTEEN_EMAIL}",
+        "CANTEEN_PASSWORD": "${CANTEEN_PASSWORD}"
+      }
+    }
+  }
+}
