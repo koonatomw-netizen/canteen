@@ -43,10 +43,11 @@ describe('findUnclosedDays', () => {
     expect(findUnclosedDays({ ...input, nowMinutes: 20 * 60, closings: [closing('2026-12-04', 1)] }).todayDue).toBe(false);
   });
 
-  it('looks back 14 days only and never reports today or the future as overdue', () => {
-    const r = findUnclosedDays({ ...base, productionDates: ['2026-11-19', '2026-11-20', '2026-12-04', '2026-12-05'], closings: [] });
-    expect(r.overdue).toEqual(['2026-11-20']);
+  it('looks back 60 days only and never reports today or the future as overdue', () => {
+    const r = findUnclosedDays({ ...base, productionDates: ['2026-10-04', '2026-10-05', '2026-12-04', '2026-12-05'], closings: [] });
+    expect(r.overdue).toEqual(['2026-10-05']);
   });
+
 });
 
 
