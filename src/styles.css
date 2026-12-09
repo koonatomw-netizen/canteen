@@ -2099,3 +2099,19 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 .unclosed-banner { margin-bottom: 10px; padding: 7px 12px; gap: 10px; border-radius: 10px; }
 .unclosed-banner p { font-size: 13px; }
 .unclosed-banner .button { min-height: 36px; padding: 0 14px; font-size: 13px; }
+
+/* Row action menu */
+.row-menu { position: relative; display: inline-block; margin-top: 4px; }
+.row-menu > summary { display: inline-grid; place-items: center; width: 44px; height: 32px; border-radius: 8px; color: #566b5e; cursor: pointer; list-style: none; }
+.row-menu > summary::-webkit-details-marker { display: none; }
+.row-menu > summary:hover, .row-menu[open] > summary { background: #eef3ee; }
+.row-menu-items { position: absolute; z-index: 5; left: 0; top: 34px; display: grid; min-width: 220px; padding: 6px; border: 1px solid #dfe8df; border-radius: 10px; background: #fff; box-shadow: 0 10px 28px rgb(20 40 28 / 16%); }
+.row-menu-items .batch-archive-link { min-height: 40px; margin: 0; padding: 0 10px; border-radius: 7px; }
+.row-menu-items .batch-archive-link:hover { background: #f6f0ec; }
+/* One accent: tint only the primary action; chips, tabs and panels stay neutral. */
+.recent-menu-chip { border-color: #e3e7e3; color: #33433a; }
+.front-work-tabs button.active, .front-work-tabs [aria-selected='true'] { background: #fff; border-color: #2f7a4f; color: #1f4d33; }
+.today-summary-mark, .form-panel-icon { display: none; }
+/* The form leads the page; the rest sits flatter. */
+.workflow-form-panel { border: 1px solid #b9d4c0; box-shadow: 0 6px 22px rgb(47 122 79 / 10%); }
+.front-today-workspace .panel:not(.workflow-form-panel) { box-shadow: none; }
