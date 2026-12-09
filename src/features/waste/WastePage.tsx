@@ -18,7 +18,7 @@ import { allocateFifo, getStockRecordMode, type FifoSlice, type StockRecordMode 
 import { useUnclosedDays } from '../closing/useUnclosedDays';
 import { daysBlockedByLaterWaste } from '../../lib/unclosedDays';
 
-interface StockRow { id: string; menu_id: string | null; menu_name: string; production_date: string; expiry_date: string; quantity_remaining: number; }
+interface StockRow { id: string; menu_id: string | null; menu_name: string; production_date: string; expiry_date: string; quantity_remaining: number; created_at?: string | null; }
 interface Reason { id: string; name: string; active: boolean; }
 interface BatchName { menu_name_snapshot: string; meat_options: { name: string } | null; production_date: string; }
 interface WasteRow { id: string; quantity: number; reason: string; notes: string | null; waste_date: string; photo_url: string | null; deleted_at: string | null; stock_ledger_preserved_on_archive: boolean; archive_review_status: 'unverified' | 'verified_waste'; waste_record_photos?: { file_path: string }[]; photoUrls?: string[]; production_batches: BatchName | null; }
@@ -54,6 +54,14 @@ function groupStock(rows: StockRow[]): StockMenu[] {
     menus.set(key, entry);
   }
   return [...menus.values()];
+}
+
+/** After a save the chosen batch may be used up: stay on the same food, then on any food. */
+function fallbackBatchId(available: StockRow[], last: { menuKey: string; meatId: string }): string {
+  const menus = groupStock(available);
+  const menu = menus.find((item) => item.key === last.menuKey);
+  const meat = menu?.meats.find((item) => item.id === last.meatId) ?? menu?.meats[0];
+  return (meat ?? menus[0]?.meats[0])?.rows[0]?.id ?? '';
 }
 
 async function readClosingSnapshot(businessDate: string): Promise<{ currentStatus: CurrentDayStatus; latestClosedDate: string | null; error: string }> {
@@ -96,6 +104,10 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
   const [stockOutReasons, setStockOutReasons] = useState<Reason[]>([]);
   const [latestClosedDate, setLatestClosedDate] = useState<string | null>(null);
   const [batchId, setBatchId] = useState(params.get('batch') ?? '');
+  // A batch chosen on purpose (a link from Stock) is used first; picking another menu or meat clears it.
+  const [pinnedBatchId, setPinnedBatchId] = useState(params.get('batch') ?? '');
+  const lastSelection = useRef({ menuKey: '', meatId: '' });
+  const savingRef = useRef(false);
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
@@ -121,7 +133,7 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
     setBusy(true); setError(''); setStatusError('');
     const db = requireSupabase();
     const [stockResult, wasteResult, wasteReasonResult, stockOutReasonResult, stockOutResult, closingSnapshot] = await Promise.all([
-      db.from('v_stock_by_batch').select('id, menu_id, menu_name, production_date, expiry_date, quantity_remaining').gt('quantity_remaining', 0).order('expiry_date'),
+      db.from('v_stock_by_batch').select('id, menu_id, menu_name, production_date, expiry_date, quantity_remaining, created_at').gt('quantity_remaining', 0).order('expiry_date'),
       db.from('waste_records').select('id, quantity, reason, notes, waste_date, photo_url, deleted_at, stock_ledger_preserved_on_archive, archive_review_status, production_batches(menu_name_snapshot, meat_options(name), production_date), waste_record_photos(file_path)').order('waste_date', { ascending: false }).limit(60),
       db.from('waste_reasons').select('id, name, active').eq('active', true).order('name'),
       db.from('stock_out_reasons').select('id, name, active').eq('active', true).order('name'),
@@ -143,7 +155,7 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
     setLatestClosedDate(closingSnapshot.latestClosedDate);
     setCurrentDayStatus(closingSnapshot.currentStatus);
     setRemovalDate((current) => closingSnapshot.latestClosedDate && current < closingSnapshot.latestClosedDate ? closingSnapshot.latestClosedDate : current);
-    setBatchId((current) => available.some((row) => row.id === current) ? current : groupStock(available)[0]?.meats[0]?.rows[0]?.id ?? '');
+    setBatchId((current) => available.some((row) => row.id === current) ? current : fallbackBatchId(available, lastSelection.current));
     setBusy(false);
   }
   useEffect(() => { void load(); }, [currentBusinessDate]);
@@ -177,15 +189,20 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
   const selectedMenu = selectedBatch ? stockMenus.find((menu) => menu.key === stockMenuKey(selectedBatch)) : undefined;
   const selectedMeatId = selectedBatch ? (splitStockName(selectedBatch.menu_name).meat ?? NO_MEAT) : '';
   const selectedMeat = selectedMenu?.meats.find((meat) => meat.id === selectedMeatId);
-  const meatChoices = (selectedMenu?.meats ?? []).filter((meat) => meat.id !== NO_MEAT).map((meat) => ({ id: meat.id, name: meat.name }));
+  if (selectedMenu) lastSelection.current = { menuKey: selectedMenu.key, meatId: selectedMeatId };
+  // Older batches may have no meat; keep them reachable when the same menu also has meat batches.
+  const menuHasMeat = (selectedMenu?.meats ?? []).some((meat) => meat.id !== NO_MEAT);
+  const meatChoices = menuHasMeat ? (selectedMenu?.meats ?? []).map((meat) => ({ id: meat.id, name: meat.id === NO_MEAT ? t('No meat') : meat.name })) : [];
   const expiringMenus = [...stockMenus].sort((a, b) => a.earliestExpiry.localeCompare(b.earliestExpiry) || a.name.localeCompare(b.name)).slice(0, 6);
   // Picking a menu or meat selects its oldest batch; saving takes boxes oldest first and moves on to newer batches when needed.
   function chooseMenu(key: string) {
+    setPinnedBatchId('');
     const menu = stockMenus.find((item) => item.key === key);
     const meat = menu?.meats.find((item) => item.id === selectedMeatId) ?? menu?.meats[0];
     if (meat?.rows[0]) setBatchId(meat.rows[0].id);
   }
   function chooseMeat(meatId: string) {
+    setPinnedBatchId('');
     const meat = selectedMenu?.meats.find((item) => item.id === meatId);
     if (meat?.rows[0]) setBatchId(meat.rows[0].id);
   }
@@ -241,7 +258,7 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
     if (balanceError) return { error: t('Stock changed while you were recording. Refresh the batch and enter no more than the available quantity.') };
     const fresh = new Map((data ?? []).map((row) => [row.id as string, Number(row.quantity_remaining)]));
     const live = pool.map((row) => ({ ...row, quantity_remaining: fresh.get(row.id) ?? 0 }));
-    const slices = allocateFifo(live, requestedQuantity);
+    const slices = allocateFifo(live, requestedQuantity, batchId === pinnedBatchId ? pinnedBatchId : null);
     if (slices) return { slices };
     setStock((current) => current.filter((row) => !fresh.has(row.id) || fresh.get(row.id)! > 0).map((row) => fresh.has(row.id) ? { ...row, quantity_remaining: fresh.get(row.id)! } : row));
     return { error: live.some((row) => row.quantity_remaining > 0) ? t('Requested quantity cannot exceed the available stock.') : t('This batch has no stock available.') };
@@ -251,8 +268,20 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
     ? t('Stock changed while you were recording. Refresh the batch and enter no more than the available quantity.')
     : message;
 
-  async function recordWaste(event: FormEvent<HTMLFormElement> | null, force = false) {
-    event?.preventDefault(); setError(''); setSuccess(''); setSaving(true);
+  // A ref, not state, so a fast double tap cannot start a second save before the next render.
+  async function guardedSave(save: () => Promise<void>) {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try { await save(); } finally { savingRef.current = false; }
+  }
+
+  function recordWaste(event: FormEvent<HTMLFormElement> | null, force = false) {
+    event?.preventDefault();
+    return guardedSave(() => saveWaste(force));
+  }
+
+  async function saveWaste(force: boolean) {
+    setError(''); setSuccess(''); setSaving(true);
     if (!canEdit) { setSaving(false); return; }
     if (currentDayStatus !== 'open' || mode !== 'waste') {
       setError(currentDayStatus === 'unknown' ? t('Could not confirm whether today has been closed. Refresh and try again.') : t('This day is closed. Record a post-close removal instead.'));
@@ -285,7 +314,11 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
     setQuantity(''); setNotes(''); setPhotos([]); clearDraft(); await load(); setSaving(false);
   }
 
-  async function recordExpired(ids: string[], force = false) {
+  function recordExpired(ids: string[], force = false) {
+    return guardedSave(() => saveExpired(ids, force));
+  }
+
+  async function saveExpired(ids: string[], force: boolean) {
     setError(''); setSuccess('');
     if (!canEdit || currentDayStatus !== 'open' || mode !== 'waste') return;
     const expiredReason = wasteReasons.find((item) => item.name.trim().toLowerCase() === 'expired');
@@ -302,8 +335,13 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
     await load(); setSaving(false);
   }
 
-  async function recordStockOut(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setSuccess(''); setSaving(true);
+  function recordStockOut(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    return guardedSave(saveStockOut);
+  }
+
+  async function saveStockOut() {
+    setError(''); setSuccess(''); setSaving(true);
     if (!canEdit) { setSaving(false); return; }
     if (currentDayStatus !== 'closed' || mode !== 'stock-out') {
       setError(currentDayStatus === 'unknown' ? t('Could not confirm whether today has been closed. Refresh and try again.') : t('Close this day before recording a post-close removal.'));
@@ -396,6 +434,7 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
               {meatChoices.length <= 5 ? <SegmentedChoice options={meatChoices} value={selectedMeatId} disabled={!canEdit} labelledBy="waste-meat-label" onChange={chooseMeat} /> : <select aria-labelledby="waste-meat-label" required value={selectedMeatId} disabled={!canEdit} onChange={(event) => chooseMeat(event.target.value)}>{meatChoices.map((meat) => <option key={meat.id} value={meat.id}>{meat.name}</option>)}</select>}
               <small className="field-help">{t('Only options with stock are shown.')}</small>
             </div>}
+            {pinnedBatchId && selectedBatch?.id === pinnedBatchId && (selectedMeat?.rows.length ?? 0) > 1 && <p className="field-help pinned-batch-note">{t('Using the batch made')} {formatBusinessDate(selectedBatch.production_date)} · {selectedBatch.quantity_remaining} {t('left')}. {t('If it runs out, older boxes are used next.')} <button type="button" className="link-button" onClick={() => setPinnedBatchId('')}>{t('Use oldest first')}</button></p>}
           </div>
           <div className="field-group"><span className="field-label" id="waste-quantity-label">{t(mode === 'waste' ? 'Boxes discarded' : 'Boxes taken')}</span><div className="qty-stepper"><button type="button" className="qty-step" aria-label={t('Decrease boxes')} disabled={!canEdit || (Number(quantity) || 0) <= 1} onClick={() => setQuantity(String(Math.max(1, (Number(quantity) || 0) - 1)))}><Minus size={20} /></button><input aria-labelledby="waste-quantity-label" required type="number" min="1" max={selectedAvailability || undefined} step="1" inputMode="numeric" placeholder={t('e.g. 2')} value={quantity} disabled={!canEdit} aria-invalid={quantityExceedsStock} onChange={(event) => setQuantity(event.target.value)} /><button type="button" className="qty-step" aria-label={t('Increase boxes')} disabled={!canEdit || (Number(quantity) || 0) >= selectedAvailability} onClick={() => setQuantity(String(Math.min(selectedAvailability, (Number(quantity) || 0) + 1)))}><Plus size={20} /></button></div><small className="field-help">{t('Available:')} {formatQuantity(selectedAvailability)} {t('boxes')} · {t('Oldest boxes are used first.')}</small>{quantityExceedsStock && <small className="field-error" role="alert">{t('Requested quantity cannot exceed the available stock.')}</small>}</div>
           <label>{t('Reason')}<select required value={reason} disabled={!canEdit} onChange={(event) => setReason(event.target.value)}>{activeReasons.map((item) => <option key={item.id} value={item.name}>{t(item.name)}</option>)}</select></label>

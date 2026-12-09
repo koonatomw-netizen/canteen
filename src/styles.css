@@ -2079,3 +2079,4 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 /* Text for screen readers only, e.g. the page title on work pages that show no heading. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .page-readonly-note { margin: 0 0 16px; color: #5a6f62; font-size: 14px; }
+.link-button { padding: 0 2px; border: 0; background: none; color: #2f7a4f; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; min-height: 32px; }

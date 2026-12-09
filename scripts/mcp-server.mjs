@@ -13,13 +13,15 @@ if (!url || !key || !email || !password) {
 }
 
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: true } });
-let signedIn = false;
+let signIn = null;
+// One shared sign-in, so two tool calls at once do not race; a failed or expired session signs in again.
 async function client() {
-  if (!signedIn) {
-    const { error } = await db.auth.signInWithPassword({ email, password });
-    if (error) throw new Error(`Canteen sign-in failed: ${error.message}`);
-    signedIn = true;
-  }
+  const { data } = await db.auth.getSession();
+  if (!data.session) signIn = null;
+  signIn ??= db.auth.signInWithPassword({ email, password }).then(({ error }) => {
+    if (error) { signIn = null; throw new Error(`Canteen sign-in failed: ${error.message}`); }
+  });
+  await signIn;
   return db;
 }
 
@@ -45,9 +47,9 @@ const text = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value,
 async function loadRange(start, end) {
   const d = await client();
   const [production, waste, closings] = await Promise.all([
-    readAll((a, b) => d.from('production_batches').select('id, menu_name_snapshot, production_date, quantity_produced, created_at, meat_options(name)').gte('production_date', start).lte('production_date', end).is('deleted_at', null).range(a, b)),
-    readAll((a, b) => d.from('waste_records').select('waste_date, quantity, reason, production_batches(menu_name_snapshot, created_at, meat_options(name))').gte('waste_date', start).lte('waste_date', end).is('deleted_at', null).range(a, b)),
-    readAll((a, b) => d.from('daily_closings').select('business_date, closing_batch_counts(calculated_sold_quantity, production_batches(menu_name_snapshot, created_at, meat_options(name)))').eq('status', 'closed').gte('business_date', start).lte('business_date', end).range(a, b)),
+    readAll((a, b) => d.from('production_batches').select('id, menu_name_snapshot, production_date, quantity_produced, created_at, meat_options(name)').gte('production_date', start).lte('production_date', end).is('deleted_at', null).order('production_date').order('id').range(a, b)),
+    readAll((a, b) => d.from('waste_records').select('waste_date, quantity, reason, production_batches(menu_name_snapshot, created_at, meat_options(name))').gte('waste_date', start).lte('waste_date', end).is('deleted_at', null).order('waste_date').order('id').range(a, b)),
+    readAll((a, b) => d.from('daily_closings').select('business_date, closing_batch_counts(calculated_sold_quantity, production_batches(menu_name_snapshot, created_at, meat_options(name)))').eq('status', 'closed').gte('business_date', start).lte('business_date', end).order('business_date').order('id').range(a, b)),
   ]);
   return { production, waste, closings };
 }
@@ -77,7 +79,7 @@ server.registerTool('waste_report', {
   for (const w of data.waste) byReason[w.reason] = (byReason[w.reason] ?? 0) + w.quantity;
   const produced = foods.reduce((s, f) => s + f.produced, 0);
   const waste = foods.reduce((s, f) => s + f.waste, 0);
-  return text({ start, end, produced, waste, wasteRatePercent: pct(waste, produced), byReason, byFood: foods });
+  return text({ start, end, produced, waste, wasteRatePercent: pct(waste, produced), byReason, byFood: foods, note: 'Waste is counted by the day it was thrown away and produced by the day it was made, so a short range can show waste from food made earlier. Rates are approximate; use 4+ weeks.' });
 });
 
 server.registerTool('production_vs_sold', {

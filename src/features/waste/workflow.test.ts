@@ -45,11 +45,16 @@ describe('allocateFifo', () => {
     expect(allocateFifo(batches, 1.5)).toBeNull();
   });
 
-  it('keeps the given order for batches made on the same day', () => {
+  it('orders batches made on the same day by when they were added, like the closing', () => {
     const sameDay = [
-      { id: 'first', production_date: '2026-12-05', quantity_remaining: 2 },
-      { id: 'second', production_date: '2026-12-05', quantity_remaining: 2 },
+      { id: 'dinner', production_date: '2026-12-05', created_at: '2026-12-05T10:30:00Z', quantity_remaining: 2 },
+      { id: 'lunch', production_date: '2026-12-05', created_at: '2026-12-05T04:30:00Z', quantity_remaining: 2 },
     ];
-    expect(allocateFifo(sameDay, 3)?.map((slice) => slice.batchId)).toEqual(['first', 'second']);
+    expect(allocateFifo(sameDay, 3)?.map((slice) => slice.batchId)).toEqual(['lunch', 'dinner']);
+  });
+
+  it('uses a batch picked on purpose before the older ones', () => {
+    expect(allocateFifo(batches, 4, 'new')).toEqual([{ batchId: 'new', productionDate: '2026-12-08', quantity: 4 }]);
+    expect(allocateFifo(batches, 10, 'new')?.map((slice) => slice.batchId)).toEqual(['new', 'old']);
   });
 });
