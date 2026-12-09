@@ -36,7 +36,7 @@ export function ReportFoodAge({ age, busy }: { age: ReturnType<typeof foodAge>; 
   const wasteTotal = Object.values(age.waste).reduce((sum, value) => sum + value, 0);
   const soldTotal = Object.values(age.sold).reduce((sum, value) => sum + value, 0);
   return <section className="panel report-food-age">
-    <div className="panel-head"><div><span className="eyebrow">{t('FOOD AGE')}</span><h2>{t('How old the food was')}</h2><p>{t('Days since the batch was made. Sold ages are estimated because sales count from the oldest batch first.')}</p></div></div>
+    <div className="panel-head"><div><h2>{t('How old the food was')}</h2><p>{t('Days since the batch was made. Sold ages are estimated because sales count from the oldest batch first.')}</p></div></div>
     {busy ? <LoadingState label="Building your report…" /> : wasteTotal + soldTotal + age.unknownWaste === 0 ? <EmptyState title="No food records in this range" detail="Try a different date range or clear some filters." /> : <>
       <AgeRow title="Wasted" values={age.waste} tone="waste" />
       <AgeRow title="Sold (estimated)" values={age.sold} tone="sold" />

@@ -42,7 +42,7 @@ export function ReportMenuCards(props: { cards: { wasted: MenuCard[]; noWaste: M
   const [showNoWaste, setShowNoWaste] = useState(false);
   const total = props.cards.wasted.length + props.cards.noWaste.length;
   return <section className="panel report-menu-panel">
-    <div className="panel-head"><div><span className="eyebrow">{t('MENU AND MEAT BREAKDOWN')}</span><h2>{t('Where each box went')}</h2><p>{t('Highest waste first. Each card shows sold, waste and stock still on hand.')}</p></div>
+    <div className="panel-head"><div><h2>{t('Where each box went')}</h2><p>{t('Highest waste first. Each card shows sold, waste and stock still on hand.')}</p></div>
       <button type="button" className="button button-quiet" aria-pressed={showTable} onClick={() => setShowTable((value) => !value)}><Table2 size={15} /> {t(showTable ? 'Show as cards' : 'Show as table')}</button></div>
     {showTable ? props.table : props.busy ? <LoadingState label="Building your report…" /> : total === 0 ? <EmptyState title="No food records in this range" detail="Try a different date range or clear some filters." /> : <>
       <span className="chart-legend report-menu-legend"><i className="legend-ins-sold" /> {t('Sold')} <i className="legend-ins-waste" /> {t('Waste')} <i className="legend-ins-stock" /> {t('Still in stock')}</span>

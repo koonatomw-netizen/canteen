@@ -170,7 +170,7 @@ export function AppShell() {
         </header>
         <div className="page-content" data-role={role} data-readonly-demo={isReadOnlyDemo(role) ? 'true' : undefined}>
           {isReadOnlyDemo(role) && <div className="readonly-demo-banner" role="status"><ShieldCheck size={18} /><span><strong>{t('WEBSITE AUDITOR · DEMO VIEW')}</strong><small>{t('All pages and action buttons are visible. Changes, uploads, and stock actions are disabled for this account.')}</small></span></div>}
-          {(role === 'admin' || role === 'front') && <UnclosedDaysBanner />}
+          {(role === 'admin' || role === 'front') && location.pathname !== '/reports' && <UnclosedDaysBanner />}
           <Suspense fallback={<LoadingState />}><Outlet /></Suspense>
         </div>
       </main>
