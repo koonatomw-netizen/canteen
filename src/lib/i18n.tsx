@@ -585,6 +585,8 @@ const thai: Record<string, string> = {
   "Only options with stock are shown.": "แสดงเฉพาะตัวเลือกที่มีสต็อก",
   "Available:": "คงเหลือ:",
   "No meat": "ไม่มีเนื้อ",
+  "Show all": "ดูทั้งหมด",
+  "Show fewer": "ดูน้อยลง",
   "past best-before": "เลยวันหมดอายุ",
   "Record expired food as waste so reports and closing stay accurate.": "บันทึกอาหารหมดอายุเป็นของเสีย เพื่อให้รายงานและการปิดวันถูกต้อง",
   "WASTE COST": "ต้นทุนของเสีย",

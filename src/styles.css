@@ -2086,3 +2086,12 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 
 .picker-footer { padding: 10px 14px; border-top: 1px solid #e5ebe4; }
 .picker-footer .button { width: 100%; justify-content: center; min-height: 44px; }
+
+/* Compact work pages: fewer screens of scrolling. */
+.form-two-cols { flex-wrap: wrap; }
+.form-two-cols > .field-group { flex: 1.2 1 170px; }
+.form-two-cols > label { flex: 1 1 140px; }
+.history-toggle { width: 100%; margin-top: 10px; justify-content: center; min-height: 44px; }
+.front-today-workspace > .front-work-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 12px 20px; }
+.front-today-workspace > .front-work-summary .front-work-summary-stats { margin: 0; padding: 0; border: 0; flex: 1; min-width: 260px; }
+.front-today-workspace > .front-work-summary .front-work-summary-heading { flex: 0 0 auto; }
