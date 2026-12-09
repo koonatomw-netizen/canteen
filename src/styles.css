@@ -2115,3 +2115,15 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 /* The form leads the page; the rest sits flatter. */
 .workflow-form-panel { border: 1px solid #b9d4c0; box-shadow: 0 6px 22px rgb(47 122 79 / 10%); }
 .front-today-workspace .panel:not(.workflow-form-panel) { box-shadow: none; }
+
+/* Batch dialog */
+.batch-edit-link { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; margin-top: 2px; padding: 0; border: 0; background: none; color: #2f6b47; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.batch-edit-link:hover { text-decoration: underline; }
+.batch-dialog-form { display: grid; gap: 14px; }
+.batch-dialog-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.batch-dialog-remove { display: grid; gap: 12px; }
+.button-danger { border: 1px solid #a8483a; background: #a8483a; color: #fff; }
+.button-danger-quiet { border: 1px solid #e3cfc9; background: #fff; color: #965b45; }
+
+.batch-row-open { cursor: pointer; }
+.batch-row-open:hover td { background: #f6faf6; }
