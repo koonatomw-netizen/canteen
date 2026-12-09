@@ -2083,3 +2083,6 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 .meal-split { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; }
 .meal-split-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid #d6e3d8; border-radius: 12px; background: #fff; font-size: 14px; }
 .meal-split-item span { color: #5a6f62; }
+
+.picker-footer { padding: 10px 14px; border-top: 1px solid #e5ebe4; }
+.picker-footer .button { width: 100%; justify-content: center; min-height: 44px; }

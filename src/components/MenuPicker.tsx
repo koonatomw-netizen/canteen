@@ -91,6 +91,7 @@ export function MenuPicker({ items, value, onChange, disabled, onAdd, labelledBy
             })}
             {results.length === 0 && <div className="picker-empty"><p>{t('No menu matches')} “{query.trim()}”</p>{onAdd && <button type="button" className="button button-quiet" onClick={() => { close(false); onAdd(); }}><Plus size={16} /> {t('Add a menu')}</button>}</div>}
           </div>
+          {onAdd && results.length > 0 && <footer className="picker-footer"><button type="button" className="button button-quiet" onClick={() => { close(false); onAdd(); }}><Plus size={16} /> {t('Add a menu')}</button></footer>}
         </section>
       </div>,
       document.body,
