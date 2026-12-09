@@ -26,3 +26,14 @@ Build with `npm run build`; the output is `dist/`. Cloudflare Pages is the sugge
 Vercel's Hobby plan is free for personal and non-commercial use only under its current [terms](https://vercel.com/legal/terms); use a paid Vercel plan if this app supports a commercial canteen operation. No server secret belongs in frontend build variables.
 
 Supabase Free currently includes 500 MB of database storage, 1 GB of file storage, and 5 GB of egress; projects with low activity can be paused after seven days. It does not provide downloadable database backups. Check the current [billing limits](https://supabase.com/docs/guides/platform/billing-on-supabase) and [production checklist](https://supabase.com/docs/guides/deployment/going-into-prod), and arrange periodic independent exports before storing live operational data. Free hosting keeps service cost at zero while usage remains within provider quotas, but it does not provide a durability or uptime guarantee.
+
+## Migrations to apply before deploying the app
+
+Apply these (in order) to the live database **before** deploying the matching app version, because the app reads the new columns:
+
+1. `20261209100000_stock_view_created_at.sql` – adds `created_at` to `v_stock_by_batch` (oldest-first waste).
+2. `20261209110000_post_close_waste.sql` – `counts_as_waste` on post-close stock-out reasons.
+3. `20261209120000_front_can_reopen_today.sql` – Front can reopen today's closing.
+4. `20261209130000_security_hardening_and_waste_reasons.sql` – waste insert guard, role check in `close_canteen_day`, new waste reasons.
+
+Also check Auth settings in the Supabase dashboard: email confirmation is now on in `supabase/config.toml`; turn it on for the live project too. `public/_headers` (Cloudflare) and `vercel.json` carry the same security headers; keep them in step.
