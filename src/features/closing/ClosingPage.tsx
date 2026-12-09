@@ -17,7 +17,7 @@ import { useAuth } from '../auth/AuthContext';
 import { isReadOnlyDemo } from '../auth/permissions';
 import { useI18n } from '../../lib/i18n';
 
-interface BatchRow { id: string; production_date: string; created_at: string; menu_name_snapshot: string; meat_option_id: string | null; meat_options: { name: string } | null; stock_movements: { business_date: string; quantity_delta: number }[]; }
+interface BatchRow { id: string; production_date: string; expiry_date: string; created_at: string; menu_name_snapshot: string; meat_option_id: string | null; meat_options: { name: string } | null; stock_movements: { business_date: string; quantity_delta: number }[]; }
 interface LaterRow { id: string; stock_movements: { quantity_delta: number }[]; }
 interface ClosingVariant { minimum_count: number; fifo: (ClosingFifoBatch & { production_date: string; created_at: string; id: string })[]; key: string; menu_name_snapshot: string; menu_name: string; meat_option_id: string | null; meat_name: string | null; quantity_available: number; recorded: ClosingResult | null; adjustment_reason: string | null; }
 interface ClosingVariantResult extends ClosingVariant { calculation: ClosingResult | null; }
@@ -54,6 +54,8 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   const [businessDate, setBusinessDate] = useState(requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && requestedDate <= today ? requestedDate : today);
   const previousToday = useRef(today);
   const [stock, setStock] = useState<ClosingVariant[]>([]);
+  // Batches past their best-before date that are still counted as stock: if nobody records them as waste, closing books them as sold.
+  const [expiredStock, setExpiredStock] = useState<{ name: string; boxes: number }[]>([]);
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [selectedMenuKey, setSelectedMenuKey] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
     setBusy(true); setError('');
     const db = requireSupabase();
     const [stockResult, laterResult, closingResult] = await Promise.all([
-      readAll<BatchRow>((from, to) => db.from('production_batches').select('id, production_date, created_at, menu_name_snapshot, meat_option_id, meat_options(name), stock_movements!inner(business_date, quantity_delta)').lte('production_date', businessDate).lte('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
+      readAll<BatchRow>((from, to) => db.from('production_batches').select('id, production_date, expiry_date, created_at, menu_name_snapshot, meat_option_id, meat_options(name), stock_movements!inner(business_date, quantity_delta)').lte('production_date', businessDate).lte('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
       // Waste and other movements recorded after this day still reduce the same batches.
       readAll<LaterRow>((from, to) => db.from('production_batches').select('id, stock_movements!inner(quantity_delta)').lte('production_date', businessDate).gt('stock_movements.business_date', businessDate).is('deleted_at', null).order('id').range(from, to)),
       db.from('daily_closings').select('id, version, status, closed_at, note, reopen_reason, closing_batch_counts(production_batch_id, expected_quantity, physical_remaining_quantity, calculated_sold_quantity, stock_adjustment_quantity, adjustment_reason, production_batches(menu_name_snapshot, meat_option_id))').eq('business_date', businessDate).order('version', { ascending: false }).limit(1).maybeSingle(),
@@ -90,11 +92,13 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       ? new Map((latest.closing_batch_counts ?? []).map((row) => [row.production_batch_id, row]))
       : new Map<string, Count>();
     const variants = new Map<string, ClosingVariant>();
+    const expired = new Map<string, number>();
     for (const batch of stockResult.data) {
       const recorded = recordedCounts.get(batch.id);
       if (latest?.status === 'closed' && !recorded) continue;
       const quantityAvailable = recorded?.expected_quantity ?? getBatchBalance(batch.stock_movements, businessDate);
       if (quantityAvailable <= 0 && !recorded) continue;
+      if (!recorded && batch.expiry_date < businessDate) { const name = formatFoodVariant(batch.menu_name_snapshot, batch.meat_options?.name); expired.set(name, (expired.get(name) ?? 0) + quantityAvailable); }
       const key = JSON.stringify([batch.menu_name_snapshot, batch.meat_option_id]);
       const existing = variants.get(key);
       const fifoBatch = { id: batch.id, production_date: batch.production_date, created_at: batch.created_at, expected: quantityAvailable, laterDelta: laterDelta.get(batch.id) ?? 0 };
@@ -147,6 +151,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
       const changes = await db.from('activity_logs').select('occurred_at, entity_type, entity_id, before_data').eq('entity_type', 'production_batches').gt('occurred_at', latest.closed_at);
       previous = summarizeClosingLog(latest.closing_batch_counts as unknown as LoggedCount[], latest.closed_at, (changes.data ?? []) as LoggedChange[], new Map());
     }
+    setExpiredStock(latest?.status === 'closed' ? [] : [...expired].map(([name, boxes]) => ({ name, boxes })));
     setPreviousRound(new Map(previous.map((line) => [line.key, line])));
     setStock(variantRows);
     setClosing(latest);
@@ -273,6 +278,7 @@ export function ClosingPage({ embedded = false }: { embedded?: boolean }) {
   return <>
     {!embedded && <WorkPageHeading title="Daily closing" note={canEdit ? undefined : isAuditor ? 'View-only demo: changes are disabled.' : 'Review the saved closing for any business date. This account cannot change counts.'} />}
     {error && <Notice>{error}</Notice>}{success && <Notice tone="success">{success}</Notice>}
+    {canEdit && !busy && expiredStock.length > 0 && <section className="order-warning" role="alert"><AlertTriangle size={20} aria-hidden="true" /><div><strong>{t('Expired food is still counted as stock')}</strong><p>{expiredStock.reduce((sum, row) => sum + row.boxes, 0)} {t('boxes')}: {expiredStock.slice(0, 4).map((row) => `${row.name} (${row.boxes})`).join(', ')}{expiredStock.length > 4 ? ` +${expiredStock.length - 4}` : ''}. {t('Record it as waste first, or closing will count it as sold.')}</p><div className="order-warning-actions"><Link className="button button-primary" to="/waste">{t('Record as waste')}</Link></div></div></section>}
     <div className="closing-date-row"><label>{t('Business day')}<input type="date" value={businessDate} max={today} onChange={(event) => setBusinessDate(event.target.value)} /></label><span className={alreadyClosed ? 'closing-state closed' : 'closing-state'}>{alreadyClosed ? <><CheckCircle2 size={16} /> {t('Day closed')} · {t('version')} {closing.version}</> : <><CalendarCheck size={16} /> {t(showWriteControls ? closing?.status === 'reopened' ? 'Reopened · please count again' : 'Ready to count' : 'Day not closed')}</>}</span></div>
     {busy ? <section className="panel"><LoadingState label="Preparing this day’s count…" /></section> : <div className="closing-layout">
       {showWriteControls ? <form className="panel closing-form" onSubmit={submit}>

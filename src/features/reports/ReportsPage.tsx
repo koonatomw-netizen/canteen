@@ -28,7 +28,7 @@ interface Production { id: string; menu_name_snapshot: string; production_date: 
 interface Waste { id: string; waste_date: string; quantity: number; reason: string; notes: string | null; created_by_name: string; photo_url: string | null; waste_record_photos: { file_path: string }[]; photoUrls: string[]; production_batches: Batch | null; archiveVerified?: boolean; archiveReviewedByName?: string | null; }
 interface ArchivedStockDeduction { id: string; waste_date: string; quantity: number; reason: string; notes: string | null; created_by_name: string | null; deleted_at: string; stock_ledger_preserved_on_archive: boolean; archive_review_status: 'unverified' | 'verified_waste'; archive_reviewed_at: string | null; archive_reviewed_by_name: string | null; photo_url: string | null; waste_record_photos: { file_path: string }[]; production_batches: Batch | null; }
 interface RemovedArchivedWasteEffect { id: string; waste_record_id: string; waste_date: string; production_batch_id: string; quantity: number; reason: string; notes: string | null; created_by_name: string | null; archived_at: string; review_reason: string; reviewed_at: string; reviewed_by_name: string; photo_paths: string[]; source_snapshot: Record<string, unknown>; production_batches: Batch | null; }
-interface StockOut { id: string; removal_date: string; quantity: number; reason: string; notes: string | null; created_by_name: string; production_batches: Batch | null; }
+interface StockOut { id: string; removal_date: string; quantity: number; reason: string; notes: string | null; created_by_name: string; counts_as_waste?: boolean; production_batches: Batch | null; }
 interface Expense { id: string; expense_date: string; amount_thb: number; stores: { name: string } | null; expense_categories: { name: string } | null; notes: string | null; expense_receipt_photos: { file_path: string }[]; photoUrls: string[]; }
 interface Stock { id: string; menu_name: string; production_date: string; expiry_date: string; quantity_remaining: number; }
 interface Activity { id: string; occurred_at: string; action: string; entity_type: string; description: string; }
@@ -89,6 +89,11 @@ function selectedFood(label: string, menu: string, meat: string) {
 
 function sumQuantity(rows: Array<{ quantity: number }>) {
   return rows.reduce((sum, row) => sum + Number(row.quantity), 0);
+}
+
+/** Food thrown away after closing is waste, so it joins the waste rows like verified archived waste does. */
+function postCloseAsWaste(row: StockOut): Waste {
+  return { id: row.id, waste_date: row.removal_date, quantity: Number(row.quantity), reason: row.reason, notes: row.notes, created_by_name: row.created_by_name ?? '', photo_url: null, waste_record_photos: [], photoUrls: [], production_batches: row.production_batches };
 }
 
 function verifiedArchiveAsWaste(row: ArchivedStockDeduction): Waste {
@@ -199,13 +204,14 @@ function CanteenReportsContent() {
       const archivedStockDeductionQuery = (from: number, to: number, fromDate: string, toDate: string) => db.from('waste_records').select('id, waste_date, quantity, reason, notes, created_by_name, deleted_at, stock_ledger_preserved_on_archive, archive_review_status, archive_reviewed_at, archive_reviewed_by_name, photo_url, waste_record_photos(file_path), production_batches(id, menu_name_snapshot, production_date, quantity_produced, deleted_at, meat_options(name))').eq('stock_ledger_preserved_on_archive', true).not('deleted_at', 'is', null).gte('waste_date', fromDate).lte('waste_date', toDate).order('waste_date', { ascending: false }).range(from, to);
       const removedArchiveEffectQuery = (from: number, to: number, fromDate: string, toDate: string) => db.from('waste_archive_reviews').select('id, waste_record_id, waste_date, production_batch_id, quantity, reason, notes, created_by_name, archived_at, review_reason, reviewed_at, reviewed_by_name, photo_paths, source_snapshot, production_batches(menu_name_snapshot, production_date, meat_options(name))').eq('outcome', 'removed').eq('stock_ledger_changed', false).gte('waste_date', fromDate).lte('waste_date', toDate).order('waste_date', { ascending: false }).range(from, to);
       const expenseQuery = (from: number, to: number, fromDate: string, toDate: string) => db.from('expenses').select('id, expense_date, amount_thb, stores(name), expense_categories(name), notes, expense_receipt_photos(file_path)').gte('expense_date', fromDate).lte('expense_date', toDate).is('deleted_at', null).order('expense_date', { ascending: false }).range(from, to);
+      const postCloseWasteQuery = (from: number, to: number, fromDate: string, toDate: string) => db.from('post_close_stock_outs').select('id, removal_date, quantity, reason, notes, created_by_name, counts_as_waste, production_batches(menu_name_snapshot, production_date, meat_options(name))').eq('counts_as_waste', true).gte('removal_date', fromDate).lte('removal_date', toDate).is('deleted_at', null).order('removal_date', { ascending: false }).order('id').range(from, to);
       const closingQuery = (from: number, to: number, fromDate: string, toDate: string) => db.from('daily_closings').select('business_date, version, status, note, closing_batch_counts(production_batch_id, expected_quantity, physical_remaining_quantity, calculated_sold_quantity, stock_adjustment_quantity, adjustment_reason, production_batches(menu_name_snapshot, production_date, meat_options(name)))').gte('business_date', fromDate).lte('business_date', toDate).order('business_date').order('version').range(from, to);
-      const [productionResult, wasteResult, archivedStockDeductionResult, removedArchiveEffectResult, stockOutResult, expenseResult, stockResult, activityResult, closingResult, previousProductionResult, previousWasteResult, previousArchivedStockDeductionResult, previousExpenseResult, previousClosingResult, historyProductionResult, historyWasteResult, historyArchivedResult, historyClosingResult] = await Promise.all([
+      const [productionResult, wasteResult, archivedStockDeductionResult, removedArchiveEffectResult, stockOutResult, expenseResult, stockResult, activityResult, closingResult, previousProductionResult, previousWasteResult, previousArchivedStockDeductionResult, previousExpenseResult, previousClosingResult, historyProductionResult, historyWasteResult, historyArchivedResult, historyClosingResult, previousPostCloseWasteResult, historyPostCloseWasteResult] = await Promise.all([
         readAll<Production>((from, to) => productionQuery(from, to, start, end)),
         readAll<Waste>((from, to) => wasteQuery(from, to, start, end)),
         readAll<ArchivedStockDeduction>((from, to) => archivedStockDeductionQuery(from, to, start, end)),
         readAll<RemovedArchivedWasteEffect>((from, to) => removedArchiveEffectQuery(from, to, start, end)),
-        readAll<StockOut>((from, to) => db.from('post_close_stock_outs').select('id, removal_date, quantity, reason, notes, created_by_name, production_batches(menu_name_snapshot, production_date, meat_options(name))').gte('removal_date', start).lte('removal_date', end).is('deleted_at', null).order('removal_date', { ascending: false }).range(from, to)),
+        readAll<StockOut>((from, to) => db.from('post_close_stock_outs').select('id, removal_date, quantity, reason, notes, created_by_name, counts_as_waste, production_batches(menu_name_snapshot, production_date, meat_options(name))').gte('removal_date', start).lte('removal_date', end).is('deleted_at', null).order('removal_date', { ascending: false }).range(from, to)),
         canViewExpenses ? readAll<Expense>((from, to) => expenseQuery(from, to, start, end)) : Promise.resolve({ data: [] as Expense[], error: null }),
         readAll<Stock>((from, to) => db.from('v_stock_by_batch').select('id, menu_name, production_date, expiry_date, quantity_remaining').neq('quantity_remaining', 0).order('expiry_date').range(from, to)),
         canViewActivity
@@ -221,16 +227,20 @@ function CanteenReportsContent() {
         readAll<Waste>((from, to) => wasteQuery(from, to, history.start, history.end)),
         readAll<ArchivedStockDeduction>((from, to) => archivedStockDeductionQuery(from, to, history.start, history.end)),
         readAll<DailyClosing>((from, to) => closingQuery(from, to, history.start, history.end)),
+        readAll<StockOut>((from, to) => postCloseWasteQuery(from, to, previousRange.start, previousRange.end)),
+        readAll<StockOut>((from, to) => postCloseWasteQuery(from, to, history.start, history.end)),
       ]);
       if (!alive) return;
-      const results = [productionResult, wasteResult, archivedStockDeductionResult, removedArchiveEffectResult, stockOutResult, expenseResult, stockResult, activityResult, closingResult, previousProductionResult, previousWasteResult, previousArchivedStockDeductionResult, previousExpenseResult, previousClosingResult, historyProductionResult, historyWasteResult, historyArchivedResult, historyClosingResult];
+      const results = [productionResult, wasteResult, archivedStockDeductionResult, removedArchiveEffectResult, stockOutResult, expenseResult, stockResult, activityResult, closingResult, previousProductionResult, previousWasteResult, previousArchivedStockDeductionResult, previousExpenseResult, previousClosingResult, historyProductionResult, historyWasteResult, historyArchivedResult, historyClosingResult, previousPostCloseWasteResult, historyPostCloseWasteResult];
       const firstError = results.find((result) => result.error)?.error;
       if (firstError) setError(firstError);
 
       const wasteRows = wasteResult.data as unknown as Waste[];
       const archivedRows = archivedStockDeductionResult.data as unknown as ArchivedStockDeduction[];
       const verifiedArchivedWasteRows = archivedRows.filter((row) => row.archive_review_status === 'verified_waste').map(verifiedArchiveAsWaste);
-      const reportWasteRows = [...wasteRows, ...verifiedArchivedWasteRows].sort((a, b) => b.waste_date.localeCompare(a.waste_date));
+      const allStockOutRows = stockOutResult.data as unknown as StockOut[];
+      const discardedAfterClose = allStockOutRows.filter((row) => row.counts_as_waste).map(postCloseAsWaste);
+      const reportWasteRows = [...wasteRows, ...verifiedArchivedWasteRows, ...discardedAfterClose].sort((a, b) => b.waste_date.localeCompare(a.waste_date));
       const expenseRows = expenseResult.data as unknown as Expense[];
       const recentWaste = reportWasteRows.slice(0, REPORT_DETAIL_LIMIT);
       const recentExpenses = expenseRows.slice(0, REPORT_DETAIL_LIMIT);
@@ -244,7 +254,7 @@ function CanteenReportsContent() {
       setWaste(reportWasteRows.map((row) => ({ ...row, photoUrls: wastePhotosById.get(row.id) ?? [] })));
       setArchivedStockDeductions(archivedRows);
       setRemovedArchiveEffects(removedArchiveEffectResult.data as unknown as RemovedArchivedWasteEffect[]);
-      setStockOuts(stockOutResult.data as unknown as StockOut[]);
+      setStockOuts(allStockOutRows.filter((row) => !row.counts_as_waste));
       setExpenses(expenseRows.map((row) => ({ ...row, photoUrls: expensePhotosById.get(row.id) ?? [] })));
       setStock(stockResult.data as unknown as Stock[]);
       setActivity(activityResult.data);
@@ -255,6 +265,7 @@ function CanteenReportsContent() {
         waste: [
           ...(previousWasteResult.data as unknown as Waste[]),
           ...previousArchivedRows.filter((row) => row.archive_review_status === 'verified_waste').map(verifiedArchiveAsWaste),
+          ...(previousPostCloseWasteResult.data as unknown as StockOut[]).map(postCloseAsWaste),
         ],
         expenses: previousExpenseResult.data as unknown as Expense[],
         closings: latestClosingVersions(previousClosingResult.data as unknown as DailyClosing[]),
@@ -262,6 +273,7 @@ function CanteenReportsContent() {
       const historyWaste = [
         ...(historyWasteResult.data as unknown as Waste[]),
         ...(historyArchivedResult.data as unknown as ArchivedStockDeduction[]).filter((row) => row.archive_review_status === 'verified_waste').map(verifiedArchiveAsWaste),
+        ...(historyPostCloseWasteResult.data as unknown as StockOut[]).map(postCloseAsWaste),
       ];
       setHistoryRows({
         production: (historyProductionResult.data as unknown as Production[]).map((row) => ({ label: formatFoodVariant(row.menu_name_snapshot, row.meat_options?.name), date: row.production_date, quantity: Number(row.quantity_produced) })),

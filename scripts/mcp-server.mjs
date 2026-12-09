@@ -44,13 +44,21 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 const range = { start: date.describe('First business date, YYYY-MM-DD'), end: date.describe('Last business date, YYYY-MM-DD') };
 const text = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] });
 
+// Until the post-close waste migration is applied the column does not exist: count none instead of failing.
+async function readAfterClose(read) {
+  try { return await read(); } catch (error) { if (/counts_as_waste/.test(String(error.message))) return []; throw error; }
+}
+
 async function loadRange(start, end) {
   const d = await client();
-  const [production, waste, closings] = await Promise.all([
+  const [production, directWaste, afterClose, closings] = await Promise.all([
     readAll((a, b) => d.from('production_batches').select('id, menu_name_snapshot, production_date, quantity_produced, created_at, meat_options(name)').gte('production_date', start).lte('production_date', end).is('deleted_at', null).order('production_date').order('id').range(a, b)),
     readAll((a, b) => d.from('waste_records').select('waste_date, quantity, reason, production_batches(menu_name_snapshot, created_at, meat_options(name))').gte('waste_date', start).lte('waste_date', end).is('deleted_at', null).order('waste_date').order('id').range(a, b)),
+    // Food thrown away after closing is waste too.
+    readAfterClose(() => readAll((a, b) => d.from('post_close_stock_outs').select('removal_date, quantity, reason, production_batches(menu_name_snapshot, created_at, meat_options(name))').eq('counts_as_waste', true).gte('removal_date', start).lte('removal_date', end).is('deleted_at', null).order('removal_date').order('id').range(a, b))),
     readAll((a, b) => d.from('daily_closings').select('business_date, closing_batch_counts(calculated_sold_quantity, production_batches(menu_name_snapshot, created_at, meat_options(name)))').eq('status', 'closed').gte('business_date', start).lte('business_date', end).order('business_date').order('id').range(a, b)),
   ]);
+  const waste = [...directWaste, ...afterClose.map((row) => ({ waste_date: row.removal_date, quantity: row.quantity, reason: row.reason, production_batches: row.production_batches }))];
   return { production, waste, closings };
 }
 

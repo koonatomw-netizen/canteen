@@ -19,7 +19,7 @@ import { useUnclosedDays } from '../closing/useUnclosedDays';
 import { daysBlockedByLaterWaste } from '../../lib/unclosedDays';
 
 interface StockRow { id: string; menu_id: string | null; menu_name: string; production_date: string; expiry_date: string; quantity_remaining: number; created_at?: string | null; }
-interface Reason { id: string; name: string; active: boolean; }
+interface Reason { id: string; name: string; active: boolean; counts_as_waste?: boolean; }
 interface BatchName { menu_name_snapshot: string; meat_options: { name: string } | null; production_date: string; }
 interface WasteRow { id: string; quantity: number; reason: string; notes: string | null; waste_date: string; photo_url: string | null; deleted_at: string | null; stock_ledger_preserved_on_archive: boolean; archive_review_status: 'unverified' | 'verified_waste'; waste_record_photos?: { file_path: string }[]; photoUrls?: string[]; production_batches: BatchName | null; }
 interface StockOutRow { id: string; quantity: number; reason: string; notes: string | null; removal_date: string; deleted_at: string | null; production_batches: BatchName | null; }
@@ -136,7 +136,7 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
       db.from('v_stock_by_batch').select('id, menu_id, menu_name, production_date, expiry_date, quantity_remaining, created_at').gt('quantity_remaining', 0).order('expiry_date'),
       db.from('waste_records').select('id, quantity, reason, notes, waste_date, photo_url, deleted_at, stock_ledger_preserved_on_archive, archive_review_status, production_batches(menu_name_snapshot, meat_options(name), production_date), waste_record_photos(file_path)').order('waste_date', { ascending: false }).limit(60),
       db.from('waste_reasons').select('id, name, active').eq('active', true).order('name'),
-      db.from('stock_out_reasons').select('id, name, active').eq('active', true).order('name'),
+      db.from('stock_out_reasons').select('id, name, active, counts_as_waste').eq('active', true).order('name'),
       db.from('post_close_stock_outs').select('id, quantity, reason, notes, removal_date, deleted_at, production_batches(menu_name_snapshot, meat_options(name), production_date)').order('removal_date', { ascending: false }).limit(60),
       readClosingSnapshot(currentBusinessDate),
     ]);
@@ -211,6 +211,7 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
   const quantityExceedsStock = quantity.trim() !== '' && Number.isFinite(requestedQuantity) && requestedQuantity > selectedAvailability;
   const activeReasons = mode === 'waste' ? wasteReasons : stockOutReasons;
   const selectedReasonIsOther = reason.trim().toLowerCase() === 'other';
+  const reasonCountsAsWaste = mode === 'stock-out' && Boolean(activeReasons.find((item) => item.name === reason)?.counts_as_waste);
   const previousMode = useRef(mode);
   const previousBusinessDate = useRef(currentBusinessDate);
 
@@ -357,7 +358,7 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
       plan.slices.map((slice) => ({ production_batch_id: slice.batchId, quantity: slice.quantity, reason, notes: notes.trim() || null, removal_date: removalDate })),
     );
     if (insertError) setError(stockChangedMessage(insertError.message));
-    else { setSuccess(`${quantity} ${Number(quantity) === 1 ? 'box' : 'boxes'} removed from stock. It is excluded from waste totals.`); setQuantity(''); setNotes(''); clearDraft(); await load(); }
+    else { setSuccess(`${quantity} ${Number(quantity) === 1 ? 'box' : 'boxes'} ${reasonCountsAsWaste ? 'recorded as waste after closing. It is counted in waste totals.' : 'removed from stock. It is excluded from waste totals.'}`); setQuantity(''); setNotes(''); clearDraft(); await load(); }
     setSaving(false);
   }
 
@@ -437,7 +438,7 @@ export function WastePage({ embedded = false }: { embedded?: boolean }) {
             {pinnedBatchId && selectedBatch?.id === pinnedBatchId && (selectedMeat?.rows.length ?? 0) > 1 && <p className="field-help pinned-batch-note">{t('Using the batch made')} {formatBusinessDate(selectedBatch.production_date)} · {selectedBatch.quantity_remaining} {t('left')}. {t('If it runs out, older boxes are used next.')} <button type="button" className="link-button" onClick={() => setPinnedBatchId('')}>{t('Use oldest first')}</button></p>}
           </div>
           <div className="field-group"><span className="field-label" id="waste-quantity-label">{t(mode === 'waste' ? 'Boxes discarded' : 'Boxes taken')}</span><div className="qty-stepper"><button type="button" className="qty-step" aria-label={t('Decrease boxes')} disabled={!canEdit || (Number(quantity) || 0) <= 1} onClick={() => setQuantity(String(Math.max(1, (Number(quantity) || 0) - 1)))}><Minus size={20} /></button><input aria-labelledby="waste-quantity-label" required type="number" min="1" max={selectedAvailability || undefined} step="1" inputMode="numeric" placeholder={t('e.g. 2')} value={quantity} disabled={!canEdit} aria-invalid={quantityExceedsStock} onChange={(event) => setQuantity(event.target.value)} /><button type="button" className="qty-step" aria-label={t('Increase boxes')} disabled={!canEdit || (Number(quantity) || 0) >= selectedAvailability} onClick={() => setQuantity(String(Math.min(selectedAvailability, (Number(quantity) || 0) + 1)))}><Plus size={20} /></button></div><small className="field-help">{t('Available:')} {formatQuantity(selectedAvailability)} {t('boxes')} · {t('Oldest boxes are used first.')}</small>{quantityExceedsStock && <small className="field-error" role="alert">{t('Requested quantity cannot exceed the available stock.')}</small>}</div>
-          <label>{t('Reason')}<select required value={reason} disabled={!canEdit} onChange={(event) => setReason(event.target.value)}>{activeReasons.map((item) => <option key={item.id} value={item.name}>{t(item.name)}</option>)}</select></label>
+          <label>{t('Reason')}<select required value={reason} disabled={!canEdit} onChange={(event) => setReason(event.target.value)}>{activeReasons.map((item) => <option key={item.id} value={item.name}>{t(item.name)}</option>)}</select>{mode === 'stock-out' && <small className="field-help">{t(reasonCountsAsWaste ? 'Counted as waste in reports.' : 'Not counted as waste.')}</small>}</label>
           {mode === 'stock-out' && <label>{t('Date removed')}<input type="date" required min={latestClosedDate ?? undefined} max={currentBusinessDate} value={removalDate} disabled={!canEdit} onChange={(event) => setRemovalDate(event.target.value)} /><small className="field-help">{t('Use today for a late pickup today. Earlier dates than the latest closing are blocked to protect completed counts.')}</small></label>}
           <label>{t('Note')} {selectedReasonIsOther ? <span className="required-label">{t('REQUIRED FOR OTHER')}</span> : <span className="optional-label">{t('OPTIONAL')}</span>}<textarea rows={2} required={selectedReasonIsOther} placeholder={t(mode === 'waste' ? 'Add context if it would help the next shift' : 'For example, owner’s friend picked up a meal box')} value={notes} disabled={!canEdit} onChange={(event) => setNotes(event.target.value)} /></label>
           {mode === 'waste' && <PhotoAttachmentsPicker files={photos} onChange={setPhotos} disabled={!canEdit} label={photos.length ? `${photos.length} ${t('photos selected')}` : t('Add photos')} hint={t('Optional · private · compressed before upload')} />}
