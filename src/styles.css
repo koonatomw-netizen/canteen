@@ -2181,3 +2181,43 @@ html[data-theme='dark'] .app-frame .button-primary:hover:not(:disabled) { backgr
 .report-tabs { background: linear-gradient(to right, #f8f8f4 30%, rgb(248 248 244 / 0)) left center / 28px 100% no-repeat local, linear-gradient(to left, #f8f8f4 30%, rgb(248 248 244 / 0)) right center / 28px 100% no-repeat local, linear-gradient(to right, rgb(0 0 0 / 14%), rgb(0 0 0 / 0)) left center / 12px 100% no-repeat scroll, linear-gradient(to left, rgb(0 0 0 / 14%), rgb(0 0 0 / 0)) right center / 12px 100% no-repeat scroll; }
 .report-breakdown-panel { padding: 20px; }
 .report-breakdown-panel .panel-head h2 { margin: 0; font-size: 16px; }
+
+.hk-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.hk-choices button { min-height: 40px; min-width: 56px; padding: 0 16px; border: 1px solid #dde5dd; border-radius: 9px; background: white; color: #3f5c4c; font-size: 13px; font-weight: 700; }
+.hk-choices button.active { border-color: #376f58; background: #376f58; color: white; }
+.hk-board { max-width: 720px; overflow: hidden; }
+.hk-board ul { margin: 0; padding: 0; list-style: none; }
+.hk-board-head { display: flex; align-items: baseline; gap: 10px; padding: 14px 20px; border-bottom: 1px solid #edf0eb; font-size: 13px; }
+.hk-board-head strong { font-family: Manrope, sans-serif; font-size: 20px; font-variant-numeric: tabular-nums; }
+.hk-earlier { width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid #edf0eb; background: transparent; color: #376f58; font-size: 13px; font-weight: 700; }
+.hk-row { display: flex; align-items: center; gap: 20px; padding: 13px 20px; border-bottom: 1px solid #edf0eb; }
+.hk-row:last-child { border-bottom: 0; }
+.hk-row.hk-cleaning { background: #eaf4ee; }
+.hk-time { width: 112px; flex: 0 0 auto; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hk-row strong { width: 80px; flex: 0 0 auto; font-family: Manrope, sans-serif; font-size: 19px; }
+.hk-hotel { flex: 1; min-width: 0; color: #5f6c64; font-size: 13px; }
+.hk-status { color: #24604a; font-size: 13px; font-weight: 700; }
+.hk-check .hk-status { color: #8f4526; }
+.hk-empty { max-width: 720px; margin: 0; padding: 32px; color: #5f6c64; font-size: 14px; text-align: center; }
+.hk-actions, .hk-day-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hk-day-row { justify-content: space-between; max-width: 720px; margin-bottom: 14px; }
+.hk-day-row .hk-choices { margin: 0; }
+.hk-popup { display: grid; justify-items: start; gap: 12px; max-width: 720px; margin-bottom: 14px; padding: 18px; }
+.hk-copy-days { display: flex; flex-wrap: wrap; gap: 16px; }
+.hk-copy-days label { display: flex; align-items: center; gap: 6px; min-height: 40px; font-size: 13px; }
+.hk-copy-days input { width: 18px; height: 18px; }
+.hk-table { max-width: 720px; overflow-x: auto; }
+.hk-table table { width: 100%; border-collapse: collapse; }
+.hk-table th, .hk-table td { padding: 8px 18px; border-bottom: 1px solid #edf0eb; text-align: left; }
+.hk-table thead th { color: #5f6c64; font-size: 12px; }
+.hk-table tbody th { font-family: Manrope, sans-serif; font-size: 17px; }
+.hk-table tbody tr:last-child > * { border-bottom: 0; }
+.hk-table input { min-height: 40px; padding: 0 10px; border: 1px solid #cfd8cf; border-radius: 8px; font-size: 15px; }
+.hk-add { margin: 14px 0; }
+.hk-room-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-theme='dark'] .hk-choices button:not(.active) { border-color: #34453a; background: #18231c; color: #dce7df; }
+html[data-theme='dark'] :is(.hk-board-head, .hk-earlier, .hk-row, .hk-table th, .hk-table td) { border-color: #34453a; }
+html[data-theme='dark'] :is(.hk-earlier, .hk-status) { color: #91c6a0; }
+html[data-theme='dark'] .hk-check .hk-status { color: #e7a17e; }
+html[data-theme='dark'] .hk-row.hk-cleaning { background: #20352a; }
+html[data-theme='dark'] :is(.hk-hotel, .hk-empty, .hk-table thead th) { color: #a9b8ad; }
