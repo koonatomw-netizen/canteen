@@ -35,6 +35,8 @@ const wasteReasons = ['Expired', 'Spoiled', 'Dropped', 'Other'].map((name, i) =>
 
 const tables = { meat_options: meats, menu_items: menus, production_batches: batches, waste_reasons: wasteReasons, stock_out_reasons: [{ id: 'so1', name: 'Staff meal', active: true, counts_as_waste: false }, { id: 'so2', name: 'Discarded after closing', active: true, counts_as_waste: true }], expense_categories: [{ id: 'ec1', name: 'Ingredients', active: true }], stores: [{ id: 's1', name: 'Local market', active: true }], settings: [{ key: 'kitchen_closing_time', value: '19:00' }, { key: 'default_shelf_life_days', value: '3' }, { key: 'timezone', value: 'Asia/Bangkok' }, { key: 'currency', value: 'THB' }] };
 
+const housekeeping = [];
+tables.housekeeping_slots = housekeeping;
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 const send = (res, status, body) => { res.writeHead(status, { ...cors, 'content-type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
 const readBody = (req) => new Promise((ok) => { let d = ''; req.on('data', (c) => (d += c)); req.on('end', () => ok(d)); });
@@ -102,6 +104,14 @@ http.createServer(async (req, res) => {
     Object.assign(batch, { meat_option_id: meat.id, meat_options: { name: meat.name }, quantity_produced: i.p_quantity_produced });
     if (delta) batch.stock_movements.push({ business_date: batch.production_date, quantity_delta: delta });
     log('updated', 'production_batches', batch.id, 'Updated Production batch ' + batch.id.slice(0, 8), before, rowOf(batch));
+    return send(res, 200, null);
+  }
+  if (p === '/rest/v1/rpc/save_housekeeping_days') {
+    let i = {}; try { i = JSON.parse(body || '{}'); } catch { /* ignore */ }
+    for (const day of i.p_days || []) {
+      for (let n = housekeeping.length - 1; n >= 0; n--) if (housekeeping[n].hotel === day.hotel && housekeeping[n].weekday === day.weekday) housekeeping.splice(n, 1);
+      for (const s of day.slots) housekeeping.push({ hotel: day.hotel, weekday: day.weekday, room: s.room, start_time: s.start + ':00', end_time: s.end + ':00' });
+    }
     return send(res, 200, null);
   }
   if (p.startsWith('/rest/v1/rpc/')) return send(res, 200, null);

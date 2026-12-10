@@ -6,6 +6,13 @@ type I18nValue = { language: Language; setLanguage: (language: Language) => void
 const languageStorageKey = 'canteen.language';
 
 const thai: Record<string, string> = {
+  'Housekeeping': 'แม่บ้าน', 'Edit schedule': 'แก้ไขตารางเวลา', 'Hotel': 'ที่พัก', 'All': 'ทั้งหมด', 'Weekday': 'วันในสัปดาห์',
+  'Check': 'ไปตรวจ', 'Cleaning': 'กำลังทำความสะอาด', 'Show earlier': 'ดูรายการก่อนหน้า', 'Hide earlier': 'ซ่อนรายการก่อนหน้า',
+  'No rooms scheduled today.': 'วันนี้ไม่มีห้องในตาราง', 'No rooms added for this day.': 'ยังไม่ได้เพิ่มห้องสำหรับวันนี้',
+  'Copy this day to…': 'คัดลอกวันนี้ไปยัง…', 'This replaces the times already on the days you tick.': 'เวลาเดิมของวันที่เลือกจะถูกแทนที่',
+  'Add room': 'เพิ่มห้อง', 'Room': 'ห้อง', 'Start': 'เริ่ม', 'End': 'เสร็จ', 'Discard your changes?': 'ทิ้งการแก้ไขหรือไม่',
+  'Enter a start and end time, or remove the room.': 'ใส่เวลาเริ่มและเสร็จ หรือลบห้องนี้ออก',
+  'The end time must be after the start time.': 'เวลาเสร็จต้องอยู่หลังเวลาเริ่ม',
   'Report sections': 'ส่วนต่าง ๆ ของรายงาน', 'Needs review': 'รอตรวจ', 'Trends': 'แนวโน้ม', 'Menu breakdown': 'แยกตามเมนู', 'Source records': 'รายการต้นทาง',
   'REVIEW REQUIRED': 'ต้องตรวจสอบ', 'Confirm each entry as waste or remove an incorrect record. Stock stays unchanged.': 'ยืนยันเป็นของเสีย หรือลบรายการที่กรอกผิด โดยสต็อกจะไม่เปลี่ยน', 'Website Admin only': 'Website Admin เท่านั้น',
   'Co-living': 'Co-living', 'Co-living Dashboard': 'แดชบอร์ด Co-living', 'Co-living Records': 'รายการ Co-living', 'Co-living report': 'รายงาน Co-living', 'Manager Reports': 'รายงานผู้จัดการ', 'Canteen operations': 'งานโรงอาหาร', 'Report areas': 'ส่วนของรายงาน', 'Co-living dashboard': 'แดชบอร์ด Co-living', 'COLIVING OPERATIONS': 'งาน Co-living', 'MANAGER REPORTS': 'รายงานผู้จัดการ', 'COMMUNITY OPERATIONS': 'งานชุมชน',

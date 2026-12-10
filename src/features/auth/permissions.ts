@@ -16,6 +16,7 @@ const routeRoles: Record<string, readonly AppRole[]> = {
   '/stock': ['admin', 'front', 'auditor'],
   '/waste': ['admin', 'front', 'auditor'],
   '/closing': ['admin', 'front', 'auditor'],
+  '/housekeeping': ['admin', 'front', 'auditor'],
   '/expenses': ['admin', 'kitchen'],
   '/reports': ['admin', 'manager', 'auditor'],
   '/manage': ['admin', 'auditor'],

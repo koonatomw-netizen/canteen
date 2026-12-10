@@ -23,6 +23,7 @@ const StockPage = lazyPage(() => import('./features/stock/StockPage').then((m) =
 const WastePage = lazyPage(() => import('./features/waste/WastePage').then((m) => m.WastePage));
 const TodayPage = lazyPage(() => import('./features/home/TodayPage').then((m) => m.TodayPage));
 const ColivingPage = lazyPage(() => import('./features/coliving/ColivingPage').then((m) => m.ColivingPage));
+const HousekeepingPage = lazyPage(() => import('./features/housekeeping/HousekeepingPage').then((m) => m.HousekeepingPage));
 import { canAccessRoute, homePathForRole } from './features/auth/permissions';
 import { useI18n } from './lib/i18n';
 import { ThemeProvider } from './lib/theme';
@@ -71,6 +72,7 @@ function AuthenticatedRoutes() {
     <Route path="stock" element={<RoleGate><FrontWorkflowRedirect tab="stock" section="stock"><StockPage /></FrontWorkflowRedirect></RoleGate>} />
     <Route path="waste" element={<RoleGate><FrontWorkflowRedirect tab="stock" section="waste"><WastePage /></FrontWorkflowRedirect></RoleGate>} />
     <Route path="closing" element={<RoleGate><FrontWorkflowRedirect tab="closing"><ClosingPage /></FrontWorkflowRedirect></RoleGate>} />
+    <Route path="housekeeping" element={<RoleGate><HousekeepingPage /></RoleGate>} />
     <Route path="expenses" element={<RoleGate><ExpensesPage /></RoleGate>} />
     <Route path="reports" element={<RoleGate><ReportsRoute /></RoleGate>} />
     <Route path="manage" element={<RoleGate><ManagePage /></RoleGate>} />

@@ -28,7 +28,7 @@ reminder, dark mode and Thai.
 ## What it does not do
 
 - **Data:** menus, meat options and one week of sample batches are generated at start-up. Recording or
-  correcting a production batch, closing and reopening a day, and their activity log are remembered until the
+  correcting a production batch, closing and reopening a day, their activity log, and the housekeeping schedule are remembered until the
   backend restarts. Anything else you save is accepted and forgotten, so most other pages stay empty.
 - **No security or rules:** it does not enforce permissions (RLS), stock rules or database triggers.
   A change that passes here can still be rejected by the real database.

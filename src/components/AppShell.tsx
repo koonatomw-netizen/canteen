@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  Archive, BarChart3, Boxes, CalendarCheck, ChevronDown, ClipboardList,
+  Archive, BarChart3, BedDouble, Boxes, CalendarCheck, ChevronDown, ClipboardList,
   LayoutDashboard, LogOut, Menu, ReceiptText, Settings2, ShieldCheck, ShoppingBasket,
   Trash2, UtensilsCrossed, X,
 } from 'lucide-react';
@@ -49,6 +49,8 @@ const links: NavLinkConfig[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'auditor'], group: 'overview' },
   { to: '/reports', label: 'Reports', icon: BarChart3, roles: ['admin', 'auditor'], group: 'overview' },
   { to: '/', label: 'Today', icon: CalendarCheck, roles: ['front'], group: 'staff' },
+  { to: '/housekeeping', label: 'Housekeeping', icon: BedDouble, roles: ['front'], group: 'staff' },
+  { to: '/housekeeping', label: 'Housekeeping', icon: BedDouble, roles: ['admin', 'auditor'], group: 'overview' },
   { to: '/', label: 'Manager Reports', icon: BarChart3, roles: ['manager'], group: 'staff' },
   { to: '/production', label: 'Production', icon: ShoppingBasket, roles: ['admin', 'auditor'], group: 'canteen' },
   { to: '/menus', label: 'Menu items', icon: UtensilsCrossed, roles: ['admin', 'auditor'], group: 'canteen' },
